@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wibolton.github.io/uku-results/sitemap.xml
