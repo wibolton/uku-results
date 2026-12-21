@@ -339,3 +339,14 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
 .collapsible.filtering .more-toggle { display: none; }
 .collapsible tr[hidden] { display: none; }
+
+/* head to head */
+.h2h-link { font-family: var(--display); font-weight: 600; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--rule); padding: 0 5px; margin-left: 6px; text-decoration: none; white-space: nowrap; vertical-align: 1px; }
+.h2h-link:hover { color: var(--ink); border-color: var(--ink); }
+.vs { font-style: normal; color: var(--accent-hi); font-size: .6em; margin: 0 .25em; vertical-align: .15em; }
+.res { font-weight: 600; } .res.w { color: var(--win); } .res.l { color: var(--loss); }
+.sc2 { font-family: var(--display); font-weight: 700; font-size: 18px; }
+#h2h-opp { max-width: 100%; font: inherit; padding: 6px 8px; }
+/* nested spans inside a strip figure (W–D–L, goal difference) keep the figure's size, not the label's */
+.strip b span { font-size: inherit; letter-spacing: inherit; text-transform: none; color: inherit; }
+.strip b .w { color: var(--win); } .strip b .l { color: var(--loss); }

@@ -766,8 +766,8 @@ function team({ parts, query }) {
     + placementBlock(history.map((h) => ({ ...h, tg: tm.gender })), false)
     + `<section class="sec"><h2>Tournament history</h2>${collapseOpen(history.length)}<table><thead><tr><th>Season</th><th>Tournament</th><th class="n">Place</th><th class="n">W–L</th><th class="n">GD</th></tr></thead><tbody>
       ${history.map((h) => `<tr><td>${L.season(h.season)}</td><td class="team">${L.t(h.id, h.name)}</td><td class="n rk"><span class="${h.rank && h.rank <= 3 ? "p" + h.rank : ""}">${h.rank ?? "–"}</span></td><td class="n num">${h.g ? `${h.w || 0}–${h.l || 0}` : "–"}</td><td class="n num">${h.g ? gd(h.gd) : "–"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No results recorded for these filters.</td></tr>'}</tbody></table>${collapseClose(history.length)}</section>`
-    + (opps.length ? `<section class="sec"><h2>Most-played opponents</h2>${opponentBars(opps.map((o) => ({ ...o, label: L.teamPage(o.id, o.name, o.og, o.oa) })))}${tableToggle(`<table><thead><tr><th>Opponent</th><th class="n">Games</th><th class="n">W–L</th><th class="n"></th></tr></thead><tbody>
-      ${opps.map((o) => `<tr><td class="team">${L.teamPage(o.id, o.name, o.og, o.oa)}</td><td class="n num">${o.g}</td><td class="n num">${o.w}–${o.l}</td><td class="n"><span class="wl"><i style="width:${(o.w / o.g) * 100}%"></i></span></td></tr>`).join("")}</tbody></table>`)}</section>` : "")
+    + (opps.length ? `<section class="sec"><h2>Most-played opponents</h2>${opponentBars(opps.map((o) => ({ ...o, label: L.teamPage(o.id, o.name, o.og, o.oa) + ` <a class="h2h-link" href="#/h2h/${id}/${o.id}" title="Head to head">H2H</a>` })))}${tableToggle(`<table><thead><tr><th>Opponent</th><th class="n">Games</th><th class="n">W–L</th><th class="n"></th></tr></thead><tbody>
+      ${opps.map((o) => `<tr><td class="team">${L.teamPage(o.id, o.name, o.og, o.oa)} <a class="h2h-link" href="#/h2h/${id}/${o.id}">H2H</a></td><td class="n num">${o.g}</td><td class="n num">${o.w}–${o.l}</td><td class="n"><span class="wl"><i style="width:${(o.w / o.g) * 100}%"></i></span></td></tr>`).join("")}</tbody></table>`)}</section>` : "")
     + (siblings.length ? `<section class="sec" id="sibs"><h2>Other ${esc(tm.club)} teams</h2>
       <div class="filters">${sibFilter("gender", "Gender")}${sibFilter("age_category", "Age")}</div>
       <table><tbody>${siblings.map((x) => `<tr data-gender="${esc(x.gender || "")}" data-age="${esc(x.age_category || "senior")}"><td class="team">${L.teamPage(x.id, x.name, x.gender, x.age_category)}</td><td class="n num dim">${x.g ? `${x.w || 0}–${x.l || 0}` : x.n + " event" + (x.n === 1 ? "" : "s")}</td></tr>`).join("")}</tbody></table></section>` : "");
@@ -780,6 +780,40 @@ function team({ parts, query }) {
     sibSec.querySelectorAll("select").forEach((s) => s.addEventListener("change", apply));
   }
   bindFilters();
+}
+
+/* Team head to head: every recorded meeting between two teams, from the first team's side. */
+function h2h({ parts }) {
+  const [a, b] = [+parts[1], +parts[2]];
+  const T = (id) => one("SELECT t.*, c.name club FROM teams t JOIN clubs c ON c.id = t.club_id WHERE t.id = ?", [id]);
+  const A = T(a), B = T(b);
+  if (!A.id || !B.id || a === b) { app.innerHTML = '<p class="empty">Teams not found.</p>'; return; }
+  const meets = q(`SELECT g.id, g.stage, g.day, g.time, t.id tid, t.name tname, t.season, t.year,
+        CASE WHEN g.home_team_id = ? THEN g.home_score ELSE g.away_score END pf,
+        CASE WHEN g.home_team_id = ? THEN g.away_score ELSE g.home_score END pa
+      FROM games g JOIN tournaments t ON t.id = g.tournament_id
+      WHERE ((g.home_team_id = ? AND g.away_team_id = ?) OR (g.home_team_id = ? AND g.away_team_id = ?))
+        AND g.home_score IS NOT NULL AND g.away_score IS NOT NULL
+      ORDER BY t.year DESC, t.id DESC, g.id DESC`, [a, a, a, b, b, a]);
+  const w = meets.filter((m) => m.pf > m.pa).length, l = meets.filter((m) => m.pf < m.pa).length, d = meets.length - w - l;
+  const gf = meets.reduce((x, m) => x + m.pf, 0), ga = meets.reduce((x, m) => x + m.pa, 0);
+  const others = q(`SELECT o.id, o.name, o.gender, o.age_category, COUNT(*) g FROM results r JOIN teams o ON o.id = r.opp_id WHERE r.team_id = ? GROUP BY o.id ORDER BY g DESC, o.name`, [a]);
+  const secT = (t) => esc(join2([label(t.gender), nonSenior(t.age_category)]));
+  const nm = (t) => `${esc(t.name)}`;
+  const strip = `<div class="strip">
+      <div><b><span class="w">${w}</span>–<span class="d">${d}</span>–<span class="l">${l}</span></b><span>${esc(A.name)}: W–D–L</span></div>
+      <div><b>${gf}–${ga}</b><span>Goals for–against</span></div>
+      <div><b>${meets.length ? gd(gf - ga) : "–"}</b><span>Goal difference</span></div>
+      <div><b>${fmt(meets.length)}</b><span>Meetings</span></div></div>`;
+  const latestFirst = meets.length ? "" : '<p class="empty">No scored games between these teams.</p>';
+  const rows = meets.map((m) => `<tr><td>${L.season(m.season)}</td><td class="team">${L.t(m.tid, m.tname)}${m.stage ? `<span class="t-sub">${esc(cap(m.stage))}</span>` : ""}</td>
+      <td class="n num sc2">${m.pf}–${m.pa}</td><td class="n rk"><span class="res ${m.pf > m.pa ? "w" : m.pf < m.pa ? "l" : "d"}">${m.pf > m.pa ? "Won" : m.pf < m.pa ? "Lost" : "Drew"}</span></td></tr>`).join("");
+  app.innerHTML = head("Head to head", `${nm(A)} <em class="vs">v</em> ${nm(B)}`,
+      `<a href="#/team/${a}">${esc(A.club)}</a> ${secT(A) ? `· ${secT(A)}` : ""} &nbsp;|&nbsp; <a href="#/team/${b}">${esc(B.club)}</a> ${secT(B) ? `· ${secT(B)}` : ""} &nbsp;|&nbsp; <a href="#/h2h/${b}/${a}">Swap sides ⇄</a>`)
+    + strip
+    + `<section class="sec"><h2>Compare with another opponent</h2><select id="h2h-opp" aria-label="Choose another opponent for ${esc(A.name)}">${others.map((o) => `<option value="${o.id}"${o.id === b ? " selected" : ""}>${esc(o.name)}${secT(o) ? " (" + secT(o) + ")" : ""} · ${o.g} game${o.g === 1 ? "" : "s"}</option>`).join("")}</select></section>`
+    + `<section class="sec"><h2>Meetings <small>${esc(A.name)}'s score first</small></h2>${latestFirst}${meets.length ? `<table><thead><tr><th>Season</th><th>Tournament</th><th class="n">Score</th><th class="n">Result</th></tr></thead><tbody>${rows}</tbody></table>` : ""}</section>`;
+  app.querySelector("#h2h-opp")?.addEventListener("change", (e) => { location.hash = `#/h2h/${a}/${e.target.value}`; });
 }
 
 const STATS_TAB = {};  // section title -> index of the tab last chosen
@@ -916,7 +950,7 @@ document.addEventListener("mouseout", (e) => {
 });
 
 /* ---------- router ---------- */
-const routes = { "": home, tournaments, tournament, season: seasons, seasons, clubs, club, team, stats, about };
+const routes = { "": home, tournaments, tournament, season: seasons, seasons, clubs, club, team, h2h, stats, about };
 let lastPath = null;
 /* Tab/history title from the page's own <h1>. */
 function setTitle() {
@@ -943,7 +977,7 @@ function route() {
   userSet = false;
   const samePage = lastPath === here;
   lastPath = here;
-  const section = { tournament: "tournaments", season: "seasons", club: "clubs", team: "clubs" }[r.parts[0]] || r.parts[0] || "";
+  const section = { tournament: "tournaments", season: "seasons", club: "clubs", team: "clubs", h2h: "clubs" }[r.parts[0]] || r.parts[0] || "";
   document.querySelectorAll(".top nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#/" + section));
   if (!samePage) window.scrollTo(0, 0);
   try { (routes[r.parts[0] || ""] || home)(r); setTitle(); scopeHeaders(); addRowFilters(); addSorting(); app.querySelectorAll(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); }
