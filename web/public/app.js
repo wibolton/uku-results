@@ -158,6 +158,7 @@ function addRowFilters() {
     input.addEventListener("input", () => {
       const t = input.value.trim().toLowerCase();
       let shown = 0;
+      tb.closest(".collapsible")?.classList.toggle("filtering", !!t);
       rows.forEach((r) => { const hit = !t || wordMatch(r.innerText, t); r.hidden = !hit; if (hit) shown++; });
       input.placeholder = `Filter rows… (${t ? shown + " of " : ""}${rows.length})`;
     });
@@ -221,6 +222,10 @@ function createViews() {
 const CHAMP_SQL = `(SELECT team FROM champions c WHERE c.tournament_id = t.id) champ, (SELECT club_id FROM champions c WHERE c.tournament_id = t.id) champ_club, (SELECT gender FROM champions c WHERE c.tournament_id = t.id) champ_g, (SELECT age_category FROM champions c WHERE c.tournament_id = t.id) champ_a`;
 
 /* ---------- tournament table ---------- */
+/* Show only the first N table rows (by CSS, so sorting keeps working) with a button to expand. A row-filter search expands it too. */
+const COLLAPSE_N = 5;
+const collapseOpen = (n) => (n > COLLAPSE_N ? '<div class="collapsible">' : "<div>");
+const collapseClose = (n) => (n > COLLAPSE_N ? `<button type="button" class="more-toggle" aria-expanded="false" onclick="const w=this.closest('.collapsible');const o=w.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Show fewer':'Show all ${n}'">Show all ${n}</button></div>` : "</div>");
 function tournamentTable(rows, { showSeason = true, collapseAfter = null } = {}) {
   if (!rows.length) return '<p class="empty">No tournaments match these filters.</p>';
   return `<table class="tourn"><thead><tr><th>Tournament</th>${showSeason ? "<th>Season</th>" : ""}<th>Division</th><th>Champion</th><th class="n">Teams</th></tr></thead><tbody>
@@ -721,8 +726,8 @@ function club({ parts, query }) {
     + (teams.length > 1 ? `<section class="sec"><h2>Teams</h2><table><thead><tr><th>Team</th><th>Section</th><th class="n">Events</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th></tr></thead><tbody>
         ${teams.map((t) => `<tr><td class="team">${L.teamPage(t.id, t.name)}</td><td class="tag">${esc(join2([label(t.gender), nonSenior(t.age_category)]))}</td><td class="n num">${t.n}</td><td class="n num">${t.g}</td><td class="n num">${t.w || 0}–${t.l || 0}</td><td class="n num">${pct(t.w / t.g)}</td></tr>`).join("")}</tbody></table></section>` : "")
     + (bySeason.length > 1 ? `<section class="sec"><h2>By season <small>win % and medals</small></h2>${seasonTimeline(bySeason)}${tableToggle(seasonTable([...bySeason].reverse()))}</section>` : "")
-    + `<section class="sec"><h2>Tournament history</h2><table><thead><tr><th>Season</th><th>Tournament</th><th>Team</th><th class="n">Place</th><th class="n">W–L</th></tr></thead><tbody>
-      ${history.map((h) => `<tr><td>${L.season(h.season)}</td><td class="team">${L.t(h.id, h.name)}</td><td class="team">${L.teamPage(h.team_id, h.team, h.tg, h.ta)}</td><td class="n rk"><span class="${h.rank && h.rank <= 3 ? "p" + h.rank : ""}">${h.rank ?? "–"}</span></td><td class="n num">${h.g ? `${h.w || 0}–${h.l || 0}` : "–"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No results recorded${cond ? " for these filters" : ""}.</td></tr>'}</tbody></table></section>
+    + `<section class="sec"><h2>Tournament history</h2>${collapseOpen(history.length)}<table><thead><tr><th>Season</th><th>Tournament</th><th>Team</th><th class="n">Place</th><th class="n">W–L</th></tr></thead><tbody>
+      ${history.map((h) => `<tr><td>${L.season(h.season)}</td><td class="team">${L.t(h.id, h.name)}</td><td class="team">${L.teamPage(h.team_id, h.team, h.tg, h.ta)}</td><td class="n rk"><span class="${h.rank && h.rank <= 3 ? "p" + h.rank : ""}">${h.rank ?? "–"}</span></td><td class="n num">${h.g ? `${h.w || 0}–${h.l || 0}` : "–"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No results recorded${cond ? " for these filters" : ""}.</td></tr>'}</tbody></table>${collapseClose(history.length)}</section>
     ${opps.length ? `<section class="sec"><h2>Most-played opponents</h2>${opponentBars(opps.map((o) => ({ ...o, label: L.club(o.id, o.name) })))}${tableToggle(`<table><thead><tr><th>Opponent</th><th class="n">Games</th><th class="n">W–L</th><th class="n"></th></tr></thead><tbody>
       ${opps.map((o) => `<tr><td class="team">${L.club(o.id, o.name)}</td><td class="n num">${o.g}</td><td class="n num">${o.w}–${o.l}</td><td class="n"><span class="wl"><i style="width:${(o.w / o.g) * 100}%"></i></span></td></tr>`).join("")}</tbody></table>`)}</section>` : ""}`;
   bindFilters();
@@ -759,8 +764,8 @@ function team({ parts, query }) {
     + filterBar(query, { only: ["pitch", "season", "type"], within: { sql: `id IN (SELECT tournament_id FROM ${ENTRIES} WHERE team_id = ?)`, params: [id] } }) + strip
     + (bySeason.length ? `<section class="sec"><h2>By season <small>win % and medals</small></h2>${seasonTimeline([...bySeason].reverse())}${tableToggle(seasonTable(bySeason))}</section>` : "")
     + placementBlock(history.map((h) => ({ ...h, tg: tm.gender })), false)
-    + `<section class="sec"><h2>Tournament history</h2><table><thead><tr><th>Season</th><th>Tournament</th><th class="n">Place</th><th class="n">W–L</th><th class="n">GD</th></tr></thead><tbody>
-      ${history.map((h) => `<tr><td>${L.season(h.season)}</td><td class="team">${L.t(h.id, h.name)}</td><td class="n rk"><span class="${h.rank && h.rank <= 3 ? "p" + h.rank : ""}">${h.rank ?? "–"}</span></td><td class="n num">${h.g ? `${h.w || 0}–${h.l || 0}` : "–"}</td><td class="n num">${h.g ? gd(h.gd) : "–"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No results recorded for these filters.</td></tr>'}</tbody></table></section>`
+    + `<section class="sec"><h2>Tournament history</h2>${collapseOpen(history.length)}<table><thead><tr><th>Season</th><th>Tournament</th><th class="n">Place</th><th class="n">W–L</th><th class="n">GD</th></tr></thead><tbody>
+      ${history.map((h) => `<tr><td>${L.season(h.season)}</td><td class="team">${L.t(h.id, h.name)}</td><td class="n rk"><span class="${h.rank && h.rank <= 3 ? "p" + h.rank : ""}">${h.rank ?? "–"}</span></td><td class="n num">${h.g ? `${h.w || 0}–${h.l || 0}` : "–"}</td><td class="n num">${h.g ? gd(h.gd) : "–"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No results recorded for these filters.</td></tr>'}</tbody></table>${collapseClose(history.length)}</section>`
     + (opps.length ? `<section class="sec"><h2>Most-played opponents</h2>${opponentBars(opps.map((o) => ({ ...o, label: L.teamPage(o.id, o.name, o.og, o.oa) })))}${tableToggle(`<table><thead><tr><th>Opponent</th><th class="n">Games</th><th class="n">W–L</th><th class="n"></th></tr></thead><tbody>
       ${opps.map((o) => `<tr><td class="team">${L.teamPage(o.id, o.name, o.og, o.oa)}</td><td class="n num">${o.g}</td><td class="n num">${o.w}–${o.l}</td><td class="n"><span class="wl"><i style="width:${(o.w / o.g) * 100}%"></i></span></td></tr>`).join("")}</tbody></table>`)}</section>` : "")
     + (siblings.length ? `<section class="sec" id="sibs"><h2>Other ${esc(tm.club)} teams</h2>
