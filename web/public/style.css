@@ -332,3 +332,7 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .top :focus-visible { outline-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 .loading, .empty { padding-top: 24px; }
+@media (max-width: 520px) {
+  .seg-row, .lolli-row { grid-template-columns: 1fr auto; row-gap: 2px; }
+  .seg-row .seg-track, .lolli-row .lolli-track { grid-column: 1 / -1; grid-row: 2; }
+}
