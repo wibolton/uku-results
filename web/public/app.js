@@ -351,7 +351,7 @@ function updatedNote() {
   return t && !isNaN(t) ? ` <span class="updated">Data last updated ${t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>` : "";
 }
 function home({ query }) {
-  const c = one(`SELECT (SELECT COUNT(*) FROM tournaments) t, (SELECT COUNT(*) FROM games) g,
+  const c = one(`SELECT (SELECT COUNT(*) FROM tournaments) t, (SELECT COUNT(*) FROM games) g, (SELECT COALESCE(SUM(home_score + away_score), 0) FROM games) goals,
                         (SELECT COUNT(*) FROM clubs WHERE id IN (SELECT club_id FROM teams)) c,
                         (SELECT MIN(year) FROM tournaments) y0, (SELECT MAX(year) FROM tournaments WHERE n_games > 0) y1`);
   const hf = filterSql(query, ["t.n_games > 0"]);
@@ -363,7 +363,7 @@ function home({ query }) {
       <h1>UK Ultimate <em>results</em></h1>
       <p>Every tournament, standing and score we can find, ${c.y0} to ${c.y1}. Explore by club, season and division.${updatedNote()}</p>
       <div class="searchbox"><input type="search" id="gs" placeholder="Search clubs and tournaments" autocomplete="off"><div id="sr" class="results" hidden></div></div>
-      <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(one("SELECT COUNT(*) n FROM champions").n)}</b><span>Titles awarded</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div></div>
+      <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div><div><b>${fmt(c.goals)}</b><span>Goals</span></div></div>
     </div></div>
     <section class="sec"><h2>Browse by season</h2>${seasonPicker(seasons)}</section>
     <section class="sec"><h2>Latest results <small><a href="#/tournaments">All tournaments →</a></small></h2>${filterBar(query, { only: [...SCOPE, "season", "tier", "type"] })}${recent.length ? `<div class="latest">${tournamentTable(recent, { collapseAfter: 5 })}${recent.length > 5 ? `<button type="button" class="more-toggle" onclick="const w=this.closest('.latest');w.classList.toggle('open');this.textContent=w.classList.contains('open')?'Show fewer':'Show ${recent.length - 5} more'">Show ${recent.length - 5} more</button>` : ""}</div>` : '<p class="empty">Nothing for these filters.</p>'}</section>
