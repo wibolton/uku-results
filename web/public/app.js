@@ -944,6 +944,8 @@ function route() {
   try { (routes[r.parts[0] || ""] || home)(r); setTitle(); scopeHeaders(); addRowFilters(); addSorting(); app.querySelectorAll(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); }
   catch (e) { console.error(e); app.innerHTML = `<p class="empty">Something went wrong: ${esc(e.message)}</p>`; }
 }
+/* Top-nav / brand clicks start the destination with clean filters; filters only persist while you stay within a page. */
+document.querySelector(".top").addEventListener("click", (e) => { if (e.target.closest("a")) saveSticky({}); });
 window.addEventListener("hashchange", route);
 
 /* Fetch the DB with a progress readout. "no-cache" makes the browser revalidate (ETag), so a data update is never served stale. */
