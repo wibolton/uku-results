@@ -351,7 +351,7 @@ function updatedNote() {
   return t && !isNaN(t) ? ` <span class="updated">Data last updated ${t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>` : "";
 }
 function home({ query }) {
-  const c = one(`SELECT (SELECT COUNT(*) FROM tournaments) t, (SELECT COUNT(*) FROM games) g,
+  const c = one(`SELECT (SELECT COUNT(*) FROM tournaments) t, (SELECT COUNT(*) FROM games) g, (SELECT COALESCE(SUM(home_score + away_score), 0) FROM games) goals,
                         (SELECT COUNT(*) FROM clubs WHERE id IN (SELECT club_id FROM teams)) c,
                         (SELECT MIN(year) FROM tournaments) y0, (SELECT MAX(year) FROM tournaments WHERE n_games > 0) y1`);
   const hf = filterSql(query, ["t.n_games > 0"]);
@@ -363,7 +363,7 @@ function home({ query }) {
       <h1>UK Ultimate <em>results</em></h1>
       <p>Every tournament, standing and score we can find, ${c.y0} to ${c.y1}. Explore by club, season and division.${updatedNote()}</p>
       <div class="searchbox"><input type="search" id="gs" placeholder="Search clubs and tournaments" autocomplete="off"><div id="sr" class="results" hidden></div></div>
-      <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(one("SELECT COUNT(*) n FROM champions").n)}</b><span>Titles awarded</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div></div>
+      <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div><div><b>${fmt(c.goals)}</b><span>Goals</span></div></div>
     </div></div>
     <section class="sec"><h2>Browse by season</h2>${seasonPicker(seasons)}</section>
     <section class="sec"><h2>Latest results <small><a href="#/tournaments">All tournaments →</a></small></h2>${filterBar(query, { only: [...SCOPE, "season", "tier", "type"] })}${recent.length ? `<div class="latest">${tournamentTable(recent, { collapseAfter: 5 })}${recent.length > 5 ? `<button type="button" class="more-toggle" onclick="const w=this.closest('.latest');w.classList.toggle('open');this.textContent=w.classList.contains('open')?'Show fewer':'Show ${recent.length - 5} more'">Show ${recent.length - 5} more</button>` : ""}</div>` : '<p class="empty">Nothing for these filters.</p>'}</section>
@@ -913,6 +913,16 @@ document.addEventListener("mouseout", (e) => {
 /* ---------- router ---------- */
 const routes = { "": home, tournaments, tournament, season: seasons, seasons, clubs, club, team, stats, about };
 let lastPath = null;
+/* Tab/history title from the page's own <h1>. */
+function setTitle() {
+  const h = app.querySelector("h1"), t = h && h.textContent.replace(/\s+/g, " ").trim();
+  document.title = t && !/^UK Ultimate results$/i.test(t) ? `${t} · UK Ultimate Results` : "UK Ultimate Results";
+}
+/* Accessibility: header cells scope their column; first-cell <th> in body rows scope their row. */
+function scopeHeaders() {
+  app.querySelectorAll("thead th:not([scope])").forEach((th) => th.setAttribute("scope", "col"));
+  app.querySelectorAll("tbody th:not([scope])").forEach((th) => th.setAttribute("scope", "row"));
+}
 function route() {
   if (!db) return;
   const r = parseHash();
@@ -931,21 +941,40 @@ function route() {
   const section = { tournament: "tournaments", season: "seasons", club: "clubs", team: "clubs" }[r.parts[0]] || r.parts[0] || "";
   document.querySelectorAll(".top nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#/" + section));
   if (!samePage) window.scrollTo(0, 0);
-  try { (routes[r.parts[0] || ""] || home)(r); addRowFilters(); addSorting(); app.querySelectorAll(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); }
+  try { (routes[r.parts[0] || ""] || home)(r); setTitle(); scopeHeaders(); addRowFilters(); addSorting(); app.querySelectorAll(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); }
   catch (e) { console.error(e); app.innerHTML = `<p class="empty">Something went wrong: ${esc(e.message)}</p>`; }
 }
+/* Top-nav / brand clicks start the destination with clean filters; filters only persist while you stay within a page. */
+document.querySelector(".top").addEventListener("click", (e) => { if (e.target.closest("a")) saveSticky({}); });
 window.addEventListener("hashchange", route);
+
+/* Fetch the DB with a progress readout. "no-cache" makes the browser revalidate (ETag), so a data update is never served stale. */
+async function fetchDb(url) {
+  const res = await fetch(url, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const total = +res.headers.get("Content-Length") || 0;
+  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
+  const reader = res.body.getReader(), out = new Uint8Array(total);
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (got + value.length > total) return new Uint8Array(await (await fetch(url, { cache: "no-cache" })).arrayBuffer());
+    out.set(value, got); got += value.length;
+    const el = app.querySelector(".loading"); if (el) el.textContent = `Loading results… ${Math.round((got / total) * 100)}%`;
+  }
+  return out;
+}
 
 (async () => {
   try {
-    const SQL = await initSqlJs({ locateFile: (f) => `vendor/${f}` });
-    const buf = await (await fetch("data/uku-web.db")).arrayBuffer();
-    db = new SQL.Database(new Uint8Array(buf));
+    const [SQL, buf] = await Promise.all([initSqlJs({ locateFile: (f) => `vendor/${f}` }), fetchDb("data/uku-web.db")]);
+    db = new SQL.Database(buf);
     createViews();
     chartsInit();
     route();
   } catch (e) {
     console.error(e);
-    app.innerHTML = `<p class="empty">Couldn't load the results database (${esc(e.message)}). Run <code>python web/build_data.py</code> and serve this folder over HTTP.</p>`;
+    app.innerHTML = `<p class="empty" role="alert">Couldn't load the results (${esc(e.message)}). This can happen on a slow or blocked connection. <button type="button" onclick="location.reload()">Try again</button></p>`;
   }
 })();
