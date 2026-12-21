@@ -80,8 +80,8 @@ function head(kicker, title, meta = "", extra = "") {
 const slash = '<i>/</i>';
 const join = (arr) => arr.filter(Boolean).join(slash);
 
-/* Where corrections go. Replace OWNER/REPO with the GitHub repository before publishing. */
-const REPORT_URL = "https://github.com/OWNER/REPO/issues/new?labels=correction&title=Correction%3A+";
+/* Where corrections go: the site's GitHub repository. */
+const REPORT_URL = "https://github.com/wibolton/uku-results/issues/new?labels=correction&title=Correction%3A+";
 
 /* ---------- shared filters ---------- */
 const FILTERS = [
@@ -881,8 +881,8 @@ function about() {
         <li><b>Unofficial.</b> This site is not run by or endorsed by UK Ultimate. The original spreadsheets remain the official record.</li>
       </ul>
       <h2>Spotted something wrong?</h2>
-      <p>Please do say so. Corrections to team names, merged or split clubs, missing tournaments and wrong scores are all welcome, and this archive will keep improving as they are fixed.</p>
-      <p><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Report a correction on GitHub →</a></p>
+      <p>Please do say so by raising an issue on GitHub. Corrections to team names, merged or split clubs, missing tournaments and wrong scores are all welcome, and this archive will keep improving as they are fixed.</p>
+      <p><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Raise an issue on GitHub →</a></p>
     </div></div>
     ${coverageBlock({})}`;
 }
