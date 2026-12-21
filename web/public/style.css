@@ -336,3 +336,6 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .seg-row, .lolli-row { grid-template-columns: 1fr auto; row-gap: 2px; }
   .seg-row .seg-track, .lolli-row .lolli-track { grid-column: 1 / -1; grid-row: 2; }
 }
+.collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
+.collapsible.filtering .more-toggle { display: none; }
+.collapsible tr[hidden] { display: none; }
