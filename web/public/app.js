@@ -105,6 +105,15 @@ function filterSql(query, extra = []) {
   }
   return { where: where.length ? "WHERE " + where.join(" AND ") : "", params };
 }
+/* Season links grouped by decade (2020s, 2010s...). The newest decade, or the one holding the current season, starts open; the rest fold away. */
+function seasonPicker(seasons, current, qs = "") {
+  const decade = (s) => Math.floor(parseInt(s, 10) / 10) * 10;
+  const groups = new Map();
+  for (const s of seasons) { const d = decade(s); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(s); }
+  const openDecade = current ? decade(current) : Math.max(...groups.keys());
+  return `<div class="decades">${[...groups].sort((a, b) => b[0] - a[0]).map(([d, ss]) => `<details${d === openDecade ? " open" : ""}><summary>${d}s <small>${ss.length} season${ss.length === 1 ? "" : "s"}</small></summary>
+    <div class="seasons">${ss.map((s) => `<a href="#/season/${encodeURIComponent(s)}${qs}" class="${s === current ? "on" : ""}">${esc(s)}</a>`).join("")}</div></details>`).join("")}</div>`;
+}
 /* Club type filter (club / university / junior / national, or "everything but national"), shared by Clubs and Stats. */
 function ctypeSql(query, alias) {
   const v = query.ctype || "";
@@ -112,9 +121,8 @@ function ctypeSql(query, alias) {
   return v[0] === "-" ? { sql: `COALESCE(${alias}.club_type, '') != ?`, params: [v.slice(1)] } : { sql: `${alias}.club_type = ?`, params: [v] };
 }
 function ctypeSelect(query) {
-  const types = q("SELECT DISTINCT club_type v FROM clubs WHERE club_type IS NOT NULL ORDER BY v").map((r) => r.v);
   const o = (v, text) => `<option value="${v}"${query.ctype === v ? " selected" : ""}>${text}</option>`;
-  return `<div><label>Club type</label><select data-k="ctype" class="${query.ctype ? "on" : ""}"><option value="">All</option>${types.map((v) => o(v, cap(v))).join("")}${types.includes("national") ? o("-national", "Excluding national") : ""}</select></div>`;
+  return `<div><label>National teams</label><select data-k="ctype" class="${query.ctype ? "on" : ""}">${o("", "Included")}${o("-national", "Excluded")}${o("national", "Only")}</select></div>`;
 }
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
@@ -139,6 +147,7 @@ function filterBar(query, { search = false, only, within } = {}) {
 }
 /* Every table with many rows gets a "Filter rows…" box that hides rows not containing the text. */
 function addRowFilters() {
+  if (app.querySelector('.filters [data-k="q"]')) return;  // the page already has its own search box
   app.querySelectorAll("table").forEach((tb) => {
     const rows = [...tb.tBodies[0]?.rows || []];
     if (rows.length < 8 || tb.classList.contains("xtab") || tb.closest(".tabs") || tb.previousElementSibling?.classList.contains("rowfilter")) return;
@@ -178,8 +187,16 @@ function addSorting() {
     });
   });
 }
+let refocusSearch = false;
 function bindFilters() {
   app.querySelectorAll(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
+  // Search boxes apply as you type (after a short pause); the page re-renders, so the cursor is put back afterwards.
+  const box = app.querySelector('.filters input[data-k="q"]');
+  if (box) {
+    if (refocusSearch) { refocusSearch = false; box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+    let timer;
+    box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { refocusSearch = true; setQuery("q", box.value.trim()); }, 250); });
+  }
   app.querySelectorAll("[data-seg]").forEach((el) => el.addEventListener("click", () => {
     const k = el.dataset.seg, v = el.dataset.v;
     if (!v) return setQuery(k, "");
@@ -327,6 +344,12 @@ function opponentBars(opps) {
   })), {}) + legendHtml([["Won", CC.win], ["Drawn", CC.silver], ["Lost", CC.loss]]);
 }
 
+/* "Data last updated" date, written into the snapshot by web/build_data.py. */
+function updatedNote() {
+  let d; try { d = one("SELECT value v FROM meta WHERE key = 'updated'").v; } catch { return ""; }
+  const t = d && new Date(d + "T12:00:00");
+  return t && !isNaN(t) ? ` <span class="updated">Data last updated ${t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>` : "";
+}
 function home({ query }) {
   const c = one(`SELECT (SELECT COUNT(*) FROM tournaments) t, (SELECT COUNT(*) FROM games) g,
                         (SELECT COUNT(*) FROM clubs WHERE id IN (SELECT club_id FROM teams)) c,
@@ -338,11 +361,11 @@ function home({ query }) {
   app.innerHTML = `
     <div class="head"><div class="head-in hero">
       <h1>UK Ultimate <em>results</em></h1>
-      <p>Every tournament, standing and score we can find, ${c.y0} to ${c.y1}. Explore by club, season and division.</p>
+      <p>Every tournament, standing and score we can find, ${c.y0} to ${c.y1}. Explore by club, season and division.${updatedNote()}</p>
       <div class="searchbox"><input type="search" id="gs" placeholder="Search clubs and tournaments" autocomplete="off"><div id="sr" class="results" hidden></div></div>
       <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(one("SELECT COUNT(*) n FROM champions").n)}</b><span>Titles awarded</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div></div>
     </div></div>
-    <section class="sec"><h2>Browse by season</h2><div class="seasons">${seasons.map((s) => `<a href="#/season/${encodeURIComponent(s)}">${esc(s)}</a>`).join("")}</div></section>
+    <section class="sec"><h2>Browse by season</h2>${seasonPicker(seasons)}</section>
     <section class="sec"><h2>Latest results <small><a href="#/tournaments">All tournaments →</a></small></h2>${filterBar(query, { only: [...SCOPE, "season", "tier", "type"] })}${recent.length ? `<div class="latest">${tournamentTable(recent, { collapseAfter: 5 })}${recent.length > 5 ? `<button type="button" class="more-toggle" onclick="const w=this.closest('.latest');w.classList.toggle('open');this.textContent=w.classList.contains('open')?'Show fewer':'Show ${recent.length - 5} more'">Show ${recent.length - 5} more</button>` : ""}</div>` : '<p class="empty">Nothing for these filters.</p>'}</section>
     <section class="sec"><h2>Most titles, all time <small><a href="#/stats">More stats →</a></small></h2>
       ${titlesBlock(allSeasonsQuery)}</section>`;
@@ -621,7 +644,7 @@ function seasons({ parts, query }) {
   const groups = {};
   for (const r of rows) (groups[join2([label(r.category) || "Other", nonSenior(r.age_category)])] ||= []).push(r);
   app.innerHTML = head("Season", esc(season), join([`${fmt(st.n)} tournaments`, `${fmt(clubsN)} clubs`]))
-    + `<div class="seasons">${all.map((s) => `<a href="#/season/${encodeURIComponent(s)}${seasonQs}" class="${s === season ? "on" : ""}">${esc(s)}</a>`).join("")}</div>`
+    + seasonPicker(all, season, seasonQs)
     + filterBar(query, { only: [...SCOPE, "tier"], within: { sql: "season = ?", params: [season] } })
     + `<section class="sec"><h2>Medal table <small>first, second and third places</small></h2>${titlesBlock(query, ["t.season = ?"], [season])}</section>`
     + `<section class="sec"><h2>Season table <small>win % and goal difference</small></h2>${recordTable(query, ["t.season = ?"], [season])}</section>`
@@ -635,10 +658,9 @@ function clubs({ query }) {
   const where = ["c.id IN (SELECT club_id FROM teams)"], params = [];
   if (query.q) { const w = wordLike("c.name", query.q); where.push(w.sql); params.push(...w.params); }
   const ct = ctypeSql(query, "c"); if (ct.sql) { where.push(ct.sql); params.push(...ct.params); }
-  const SORTS = { name: "c.name COLLATE NOCASE", events: "tourneys", games: "games", titles: "gold", win: "win", gd: "gd" };
+  const SORTS = { name: "c.name COLLATE NOCASE", events: "tourneys", games: "games", titles: "gold", win: "(games >= 10) DESC, win", gd: "gd" };  // win %: clubs with fewer than 10 games sort below the ranked ones
   const sort = SORTS[query.sort] ? query.sort : "win";
-  // Win % is only meaningful over a decent sample, so it needs 10+ games unless a higher minimum is picked.
-  const minG = Math.max(+query.min || 0, sort === "win" ? 10 : 0), minE = +query.minev || 0;
+  const minG = +query.min || 0, minE = +query.minev || 0;
   const dir = query.dir === (sort === "name" ? "desc" : "asc") ? (sort === "name" ? "DESC" : "ASC") : (sort === "name" ? "ASC" : "DESC");
   const rows = q(`SELECT c.id, c.name, c.club_type, COUNT(r.team_id) games, SUM(r.pf > r.pa) wins, SUM(r.pf) - SUM(r.pa) gd,
         CASE WHEN COUNT(r.team_id) > 0 THEN CAST(SUM(r.pf > r.pa) AS REAL) / COUNT(r.team_id) END win,
@@ -655,14 +677,14 @@ function clubs({ query }) {
   };
   const opt = (v, text) => `<option value="${v}"${(query.min || "") === v ? " selected" : ""}>${text}</option>`;
   const optE = (v, text) => `<option value="${v}"${(query.minev || "") === v ? " selected" : ""}>${text}</option>`;
-  app.innerHTML = `<div class="pagehead"><h1>Clubs</h1><p class="sub">${fmt(rows.length)} clubs, ranked by win % (10+ games unless you set a minimum). Click a column heading to sort. Records, titles and goal difference follow the filters.</p></div>
+  app.innerHTML = `<div class="pagehead"><h1>Clubs</h1><p class="sub">${fmt(rows.length)} clubs, ranked by win %, which needs 10+ games to show. Click a column heading to sort. Records, titles and goal difference follow the filters.</p></div>
     ${filterBar(query, { only: SCOPE })}
     <div class="filters"><div><label>Search</label><input type="search" data-k="q" placeholder="Club name…" value="${esc(query.q || "")}"></div>
     ${ctypeSelect(query)}
     <div><label>Min games</label><select data-k="min" class="${query.min ? "on" : ""}">${opt("", "Any")}${opt("10", "10+")}${opt("25", "25+")}${opt("50", "50+")}${opt("100", "100+")}</select></div>
     <div><label>Min events</label><select data-k="minev" class="${query.minev ? "on" : ""}">${optE("", "Any")}${optE("2", "2+")}${optE("5", "5+")}${optE("10", "10+")}${optE("20", "20+")}${optE("50", "50+")}</select></div></div>
     <div class="sec" style="margin-top:14px"><table><thead><tr>${th("Club", "name", "")}<th>Type</th>${th("Events", "events")}${th("Games", "games")}${th("Titles", "titles")}${th("Win %", "win")}${th("GD", "gd")}</tr></thead><tbody>
-    ${rows.map((r) => `<tr><td class="team">${L.club(r.id, r.name)}</td><td class="tag">${esc(r.club_type || "")}</td><td class="n num">${fmt(r.tourneys)}</td><td class="n num">${fmt(r.games)}</td><td class="n num">${r.gold || '<span class="dim">–</span>'}</td><td class="n num">${r.games ? pct(r.win) : "–"}</td><td class="n num">${r.games ? gd(r.gd) : "–"}</td></tr>`).join("")}
+    ${rows.map((r) => `<tr><td class="team">${L.club(r.id, r.name)}</td><td class="tag">${esc(r.club_type || "")}</td><td class="n num">${fmt(r.tourneys)}</td><td class="n num">${fmt(r.games)}</td><td class="n num">${r.gold || '<span class="dim">–</span>'}</td><td class="n num">${r.games >= 10 ? pct(r.win) : '<span class="dim">–</span>'}</td><td class="n num">${r.games ? gd(r.gd) : "–"}</td></tr>`).join("")}
     </tbody></table></div>`;
   bindFilters();
 }

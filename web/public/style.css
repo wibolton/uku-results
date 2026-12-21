@@ -197,6 +197,14 @@ td.num { font-family: var(--display); font-weight: 600; font-size: 17px; }
 .seasons { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-top: 16px; }
 .seasons a { font-family: var(--display); font-weight: 600; font-size: 18px; letter-spacing: .04em; text-decoration: none; padding: 3px 12px; border: 1.5px solid var(--navy); }
 .seasons a:hover, .seasons a.on { background: var(--accent); }
+.decades { margin-top: 10px; }
+.decades details { border-top: 1px solid var(--rule); padding: 8px 0 10px; }
+.decades summary { cursor: pointer; list-style: none; font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: .04em; display: flex; align-items: baseline; gap: 10px; }
+.decades summary::-webkit-details-marker { display: none; }
+.decades summary::before { content: "\25B8"; font-size: 12px; color: var(--muted); transition: transform .15s; }
+.decades details[open] > summary::before { transform: rotate(90deg); }
+.decades summary small { font-family: var(--text); font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--muted); }
+.decades .seasons { margin-top: 8px; }
 
 .empty, .loading { color: var(--muted); padding: 34px 0; }
 .note { color: var(--muted); font-size: 13px; }
