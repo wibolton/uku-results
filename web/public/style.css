@@ -279,7 +279,8 @@ details.tbl > summary:hover { color: var(--ink); }
 details.tbl[open] > summary { margin-bottom: 4px; }
 .seg-rows, .lolli { margin: 10px 0 4px; }
 .seg-row, .lolli-row { display: grid; grid-template-columns: minmax(120px, 230px) 1fr 70px; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--rule); }
-.seg-l { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seg-l { font-weight: 600; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }  /* wrap long team names; keep the section badge visible */
+.seg-l .sect { margin-left: 0; margin-top: 3px; display: table; }
 .seg-v { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 14px; }
 .seg-track, .lolli-track { position: relative; height: 24px; display: flex; align-items: center; }
 .seg-bar { display: flex; gap: 2px; height: 8px; min-width: 6px; }
@@ -325,3 +326,9 @@ th.sortable:hover { color: var(--ink); }
 th.sortable.asc::after { content: " \25B2"; font-size: 9px; }
 th.sortable.desc::after { content: " \25BC"; font-size: 9px; }
 th.sortable.asc, th.sortable.desc { color: var(--ink); }
+
+/* accessibility */
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.top :focus-visible { outline-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.loading, .empty { padding-top: 24px; }
