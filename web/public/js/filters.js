@@ -67,7 +67,7 @@ function seasonSlider(vals, query) {
   const at = (s, dflt) => (s && vals.indexOf(s) >= 0 ? vals.indexOf(s) : dflt);
   const a = at(query.season_from, 0), b = at(query.season_to, n - 1);
   const data = esc(JSON.stringify(vals));
-  return `<div class="season-slider"><label>Seasons</label><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><div class="season-span">${esc(vals[a])} to ${esc(vals[b])}</div></div>`;
+  return `<div class="season-slider"><label>Seasons</label><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><div class="season-pick"><select data-pick="season_from" aria-label="From season">${vals.map((v, i) => `<option value="${esc(v)}"${i === a ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><span>to</span><select data-pick="season_to" aria-label="To season">${vals.map((v, i) => `<option value="${esc(v)}"${i === b ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div></div>`;
 }
 /* Keeps the thumbs in order while dragging; `moved` is the thumb being dragged, which is the only one that can need pulling back. */
 function updateSeasonSlider(moved) {
@@ -78,7 +78,8 @@ function updateSeasonSlider(moved) {
   const r = slider.querySelector(".season-range");
   r.style.setProperty("--a", `${(a / (n - 1)) * 100}%`);
   r.style.setProperty("--b", `${(b / (n - 1)) * 100}%`);
-  slider.querySelector(".season-span").textContent = `${vals[a]} to ${vals[b]}`;
+  slider.querySelector('[data-pick="season_from"]').value = vals[a];
+  slider.querySelector('[data-pick="season_to"]').value = vals[b];
 }
 function filterBar(query, { search = false, only, within, extra = "", extraActive = false, seasonRange = false } = {}) {
   let active = extraActive ? 1 : 0;
@@ -168,6 +169,17 @@ function bindFilters() {
       updateSeasonSlider(el);
       const vals = JSON.parse(el.dataset.vals), i = +el.value, k = el.dataset.range;
       const atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;  // an end at the extreme means no limit
+      setQuery(k, atEnd ? "" : vals[i]);
+    });
+  });
+  // The dropdowns set the same two limits as the thumbs, for entering an exact season.
+  app.querySelectorAll(".season-slider select[data-pick]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      const slider = sel.closest(".season-slider"), k = sel.dataset.pick;
+      const thumb = slider.querySelector(`input[data-range="${k}"]`), vals = JSON.parse(thumb.dataset.vals);
+      thumb.value = vals.indexOf(sel.value);
+      updateSeasonSlider(thumb);
+      const i = +thumb.value, atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;
       setQuery(k, atEnd ? "" : vals[i]);
     });
   });
