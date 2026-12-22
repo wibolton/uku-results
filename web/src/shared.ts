@@ -22,7 +22,7 @@ export const TCOLS = `t.id, t.name, t.season, t.category, t.gender, t.age_catego
            (SELECT COUNT(*) FROM (SELECT home_team_id x FROM games WHERE tournament_id = t.id UNION SELECT away_team_id FROM games WHERE tournament_id = t.id))) n_teams`;
 
 /* ---------- views ---------- */
-export const SCOPE = ["category", "gender", "age", "pitch"];
+export const SCOPE = ["div", "gender", "pitch"];
 export function qhref2(changes) {
   const { parts, query } = parseHash();
   for (const [k, v] of Object.entries(changes as Record<string, string>)) { if (v) query[k] = v; else delete query[k]; }

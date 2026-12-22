@@ -149,6 +149,44 @@ test("tables sort when a header is clicked", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("one Division filter replaces competition + team age, and old links still work", async () => {
+  const page = await open(main.url);
+  await go(page, "#/tournaments");
+  const labels = (await page.locator("#app .filters label").allInnerTexts()).map((l) => l.toLowerCase());
+  assert.ok(labels.includes("division"), "no Division filter");
+  assert.ok(!labels.includes("competition") && !labels.includes("team age"), "old filters still shown");
+  const count = async () => Number((await page.locator("#app .sub").first().innerText()).replace(/,/g, "").match(/\d+/)[0]);
+  const all = await count();
+  await go(page, "#/tournaments?div=U14,U17,U20");
+  const junior = await count();
+  assert.ok(junior > 0 && junior < all);
+  await go(page, "#/tournaments?category=junior");  // legacy link
+  assert.equal(await count(), junior);
+  await go(page, "#/tournaments?age=U20");
+  assert.ok((await count()) < junior);
+  assert.deepEqual(page.problems, []);
+});
+
+test("on a phone the filters fold behind a button", async () => {
+  const page = await open(main.url);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await go(page, "#/tournaments?pitch=outdoor");
+  const toggle = page.locator("#app .filter-toggle");
+  assert.ok(await toggle.isVisible());
+  assert.match(await toggle.innerText(), /filters\s*1/i);
+  assert.ok(!(await page.locator("#app .filter-fields").isVisible()), "filters should start folded");
+  assert.ok(await page.locator('#app .filters input[type="search"]').isVisible(), "search should stay visible");
+  await toggle.click();
+  assert.ok(await page.locator("#app .filter-fields").isVisible());
+  await page.locator('#app [data-seg="pitch"][data-v="indoor"]').click();  // re-render keeps it open
+  await page.waitForSelector("#app .filters.open");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.evaluate(() => document.querySelector("#app .filters").classList.remove("open"));
+  assert.ok(!(await page.locator("#app .filter-toggle").isVisible()), "no toggle on desktop");
+  assert.ok(await page.locator("#app .filter-fields").isVisible(), "filters always shown on desktop");
+  assert.deepEqual(page.problems, []);
+});
+
 test("every script and stylesheet in index.html loads", async () => {
   const html = fs.readFileSync(path.join(SITE_DIR, "index.html"), "utf8");
   const refs = [...html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|svg))(?:\?[^"]*)?"/g)].map((m) => m[1]).filter((u) => !/^(https?:)?\/\//.test(u));

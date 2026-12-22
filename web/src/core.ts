@@ -64,12 +64,21 @@ export const wordMatch = (text, t) => { const e = t.replace(/[.*+?^${}()|[\]\\]/
 
 export function parseHash() {
   const [path, qs] = (location.hash.slice(1) || "/").split("?");
-  return { parts: path.split("/").filter(Boolean).map(decodeURIComponent), query: Object.fromEntries(new URLSearchParams(qs || "")) };
+  return { parts: path.split("/").filter(Boolean).map(decodeURIComponent), query: legacyDivision(Object.fromEntries(new URLSearchParams(qs || ""))) };
 }
-/* Surface / category / gender / age filters stick as you move between pages; "Clear filters" wipes them. */
-export const STICKY = ["pitch", "category", "gender", "age"];
+/* Old links used separate ?category= and ?age= filters; they are now one ?div= (Division) filter. */
+function legacyDivision(query: Record<string, any>) {
+  if (!("category" in query) && !("age" in query)) return query;
+  const { category, age, ...rest } = query;
+  const map: Record<string, string> = { club: "club,masters", university: "university", junior: "U14,U17,U20", senior: "club,university" };
+  const vals = (age || category || "").split(",").flatMap((v: string) => (age ? (map[v] ? map[v].split(",") : [v]) : (map[v] || v).split(","))).filter(Boolean);
+  if (vals.length && !rest.div) rest.div = [...new Set(vals)].join(",");
+  return rest;
+}
+/* Surface / division / gender filters stick as you move between pages; "Clear filters" wipes them. */
+export const STICKY = ["pitch", "div", "gender"];
 export const FILTER_PAGES = ["", "tournaments", "season", "seasons", "clubs", "stats"];
-export const loadSticky = () => { try { return JSON.parse(localStorage.getItem("uku-filters") || "{}"); } catch { return {}; } };
+export const loadSticky = () => { try { return legacyDivision(JSON.parse(localStorage.getItem("uku-filters") || "{}")); } catch { return {}; } };
 export const saveSticky = (query) => { try { localStorage.setItem("uku-filters", JSON.stringify(Object.fromEntries(STICKY.filter((k) => query[k]).map((k) => [k, query[k]])))); } catch {} };
 export let userSet = false;
 export const setUserSet = (v: boolean) => { userSet = v; };

@@ -93,6 +93,8 @@ footer { border-top: 1px solid var(--rule); max-width: 1280px; margin: 0 auto; p
 .filters select, .filters input { font: 500 14px var(--text); color: var(--ink); background: transparent; border: 0; border-bottom: 2px solid var(--navy); border-radius: 0; padding: 5px 22px 5px 0; min-width: 110px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 9px) 55%, calc(100% - 4px) 55%; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer; }
 .filters input { background-image: none; padding-right: 0; min-width: 220px; cursor: text; }
 .filters select.on { background-color: var(--accent); padding-left: 6px; }
+.filter-fields { display: contents; }
+.filter-toggle { display: none; }
 .filters .clear { font-size: 13px; color: var(--muted); align-self: end; padding-bottom: 6px; }
 
 /* ---- tables ---- */
@@ -429,9 +431,20 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .filters select, .filters input, input[type="search"], input[type="text"] { font-size: 16px; }
   .filters input { min-width: 0; width: 100%; }
   .filters { gap: 12px 18px; }
+  /* filters fold behind a button on phones */
+  .filter-toggle { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--text); letter-spacing: .06em; text-transform: uppercase; color: var(--navy); background: transparent; border: 2px solid var(--navy); padding: 7px 14px; cursor: pointer; }
+  .filter-toggle b { background: var(--accent); color: var(--navy); border-radius: 9px; min-width: 18px; padding: 0 5px; text-align: center; font-size: 12px; line-height: 18px; }
+  .filter-toggle::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -3px 0 0 2px; }
+  .filters.open .filter-toggle::after { transform: rotate(225deg); margin-top: 3px; }
+  .filter-fields { display: none; flex-basis: 100%; flex-wrap: wrap; gap: 12px 18px; }
+  .filters.open .filter-fields { display: flex; }
+  .filters input[type="search"] { flex: 1 1 140px; }
   .filters select { padding-top: 7px; padding-bottom: 7px; }
   /* bigger tap targets */
   .seg button { padding: 8px 13px; font-size: 14px; }
+  /* chips that wrap onto a second line are separate buttons, not one broken box */
+  .filter-fields .seg { border: 0; gap: 6px; }
+  .filter-fields .seg button { border: 2px solid var(--navy); }
   .more-toggle { padding: 8px 0; font-size: 14px; }
   .kb-tools button { padding: 8px 16px; }
 
