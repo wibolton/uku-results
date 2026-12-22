@@ -240,6 +240,9 @@ table.tourn td.tag { white-space: normal; min-width: 150px; }
 .seg button { font: 600 13px var(--text); letter-spacing: .04em; background: transparent; color: var(--ink); border: 0; padding: 4px 12px; cursor: pointer; border-right: 1px solid var(--navy); }
 .seg button:last-child { border-right: 0; }
 .seg button:hover { background: var(--paper-2); }
+.unit-toggle { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; }
+.unit-label { font: 600 13px var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.unit-toggle .seg button { font-size: 14px; padding: 6px 16px; }
 .seg button.on { background: var(--navy); color: #fff; }
 
 /* team section tag: always shown after a team name */
