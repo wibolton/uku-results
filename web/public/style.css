@@ -510,6 +510,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .season-tbl td:first-child { font-size: 14px; }
   .season-tbl .wl { display: none; }
   .season-tbl th:last-child, .season-tbl td:last-child { display: none; }
+  /* most-played opponents: the boxed gender / age badge under a team name repeats what the name already says */
+  .seg-row.has-act .seg-l .sect { display: none; }
   .latest tr.more, .collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
   .latest.open tr.more { display: flex; }
 }
