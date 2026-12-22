@@ -442,6 +442,9 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .filters select { padding-top: 7px; padding-bottom: 7px; }
   /* bigger tap targets */
   .seg button { padding: 8px 13px; font-size: 14px; }
+  /* chips that wrap onto a second line are separate buttons, not one broken box */
+  .filter-fields .seg { border: 0; gap: 6px; }
+  .filter-fields .seg button { border: 2px solid var(--navy); }
   .more-toggle { padding: 8px 0; font-size: 14px; }
   .kb-tools button { padding: 8px 16px; }
 
