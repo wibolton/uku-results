@@ -77,6 +77,23 @@ function columnChart(items, o = {}) {
   return `<div class="chart-wrap"><svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${chEsc(o.aria || "Chart")}">${g}</svg></div>`;
 }
 
+/* ---- margin: one column per game, up = won by n, down = lost by n, a grey tick for a draw. item = {value, short, tip:[...]} ---- */
+function marginChart(items, o = {}) {
+  const sw = o.sw || 34, h = o.h || 90, top = 14, left = 40, right = 12, labelH = 22;
+  const mid = top + h, W = left + items.length * sw + right, H = top + h * 2 + labelH + 6;
+  const max = o.max || Math.max(3, ...items.map((i) => Math.abs(i.value)));
+  const bw = Math.min(22, sw - 8), y = (v) => mid - (v / max) * h;
+  let g = [max, 0, -max].map((v) => `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? CC.rule : CC.muted}" stroke-width="1"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v)}</text>`).join("");
+  items.forEach((it, i) => {
+    const x0 = left + i * sw, cx = x0 + sw / 2, bx = cx - bw / 2, v = it.value;
+    if (v === 0) g += `<rect x="${cx - 6}" y="${mid - 2}" width="12" height="4" rx="1" fill="${CC.silver}"/>`;
+    else { const bh = Math.max(3, Math.abs(v / max) * h); g += `<rect x="${bx}" y="${v > 0 ? mid - bh : mid}" width="${bw}" height="${bh}" rx="2" fill="${v > 0 ? CC.win : CC.loss}"/>`; }
+    if (it.short) g += `<text x="${cx}" y="${top + h * 2 + 15}" text-anchor="middle">${chEsc(it.short)}</text>`;
+    g += `<rect x="${x0}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [])}/>`;
+  });
+  return `<div class="chart-wrap"><svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${chEsc(o.aria || "Margin chart")}">${g}</svg></div>`;
+}
+
 /* ---- line: one value per slot, broken where there's no data ---- */
 function lineChart(items, o = {}) {
   const sw = o.sw || 30, h = o.h || 140, base = 14, left = 40, right = 40;
@@ -213,10 +230,10 @@ function segmentRows(rows, o = {}) {
   const barPx = o.barPx || 320, tall = !!o.tall;
   return `<div class="seg-rows${tall ? " tall" : ""}">${rows.map((r) => {
     const tot = r.parts.reduce((a, p) => a + p.n, 0);
-    return `<div class="seg-row"><span class="seg-l">${r.label}</span><div class="seg-track"><div class="seg-bar" style="width:${(tot / max) * 100}%" ${tipAttr(r.tip)}>${r.parts.filter((p) => p.n > 0).map((p) => {
+    return `<div class="seg-row${r.action ? " has-act" : ""}"><span class="seg-l">${r.label}</span><div class="seg-track"><div class="seg-bar" style="width:${(tot / max) * 100}%" ${tipAttr(r.tip)}>${r.parts.filter((p) => p.n > 0).map((p) => {
       const px = (p.n / max) * barPx;
       return `<i style="flex:${p.n};background:${p.colour}">${tall && px >= 22 ? `<em>${p.n}</em>` : ""}</i>`;
-    }).join("")}</div></div><span class="seg-v">${chEsc(r.text ?? "")}</span></div>`;
+    }).join("")}</div></div><span class="seg-v">${chEsc(r.text ?? "")}</span>${r.action ? `<span class="seg-a">${r.action}</span>` : ""}</div>`;
   }).join("")}</div>`;
 }
 
