@@ -83,7 +83,7 @@ function stats({ query }) {
     const seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
     const rec = r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`;
     return `<div class="riv-row"><div class="riv-title">${a}<span class="riv-v">v</span>${b}${tag}</div>`
-      + `<div class="riv-foot"><div class="riv-bar">${seg(r.w, CC.win)}${seg(r.d || 0, CC.silver)}${seg(r.l, CC.loss)}</div>`
+      + `<div class="riv-foot"><div class="riv-bar" aria-hidden="true">${seg(r.w, CC.navy)}${seg(r.d || 0, CC.silver)}${seg(r.l, CC.lime)}</div>`
       + `<span class="riv-rec"><b>${rec}</b> · ${r.g} games</span>${link}</div>${extra}</div>`;
   };
   // One team-vs-team pairing with its win / draw / loss bar, as on the club page.
@@ -104,7 +104,7 @@ function stats({ query }) {
       body: (winpct.length ? more(winpct, lollipopRows(winpct.map((r) => ({ label: who(r), value: r.w / r.g, text: `${pct(r.w / r.g)} · ${r.g} games`, tip: [r.name, `${pct(r.w / r.g)} wins (${r.w}–${r.l})`, `${r.g} games`] })))) : '<p class="empty">No data for these filters.</p>')
         + (winpct.length ? tableToggle(tbl(`<th>${unit}</th><th class="n">Games</th><th class="n">Win %</th><th class="n">GD</th>`,
           winpct.map((r) => `<tr><td class="team">${who(r)}</td><td class="n num dim">${r.g}</td><td class="n num">${pct(r.w / r.g)}</td><td class="n num">${gd(r.gd)}</td></tr>`).join(""))) : "") },
-    { tab: "Biggest rivalries", note: `Pairs of ${byTeam ? "teams" : "clubs"} who have played each other the most.`,
+    { tab: "Biggest rivalries", note: `Pairs of ${byTeam ? "teams" : "clubs"} who have played each other the most. In the bar, dark is the first team's wins, lime the second's, and grey the draws.`,
       body: rivals.length
         ? more(rivals, `<div class="riv-list">${rivals.map((r) => {
           if (byTeam) {

@@ -374,7 +374,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .riv-row { padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .riv-title { font-weight: 600; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
 .riv-v { color: var(--muted); font-weight: 400; margin: 0 6px; font-size: 13px; }
-.riv-title .sect { display: inline-block; margin: 0 0 0 6px; vertical-align: middle; }
+.riv-title .sect { display: inline-block; margin: 0 0 0 6px; vertical-align: middle; white-space: nowrap; }
+.riv-title a { white-space: normal; }
 .riv-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .riv-bar { flex: 1 1 auto; min-width: 40px; display: flex; gap: 2px; height: 8px; }
 .riv-bar i { display: block; border-radius: 4px; min-width: 4px; }
