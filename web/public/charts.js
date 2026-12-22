@@ -126,11 +126,11 @@ function dualSeriesChart(items, o = {}) {
   const maxA = niceMax(Math.max(...items.map((i) => i.a || 0), 1)), maxB = niceMax(Math.max(...items.map((i) => i.b || 0), 1));
   const yA = (v) => base + h - (v / maxA) * h, yB = (v) => base + h - (v / maxB) * h;
   const every = Math.max(1, Math.ceil(46 / sw)), bw = Math.min(24, sw - 6);
-  let g = "";
+  let g = "", ax = "", axR = "";  // ax / axR: the two scales, in fixed gutters beside the scrolling plot
   [0, 0.5, 1].forEach((f) => {
-    g += `<line x1="${left}" x2="${W - right}" y1="${yA(maxA * f)}" y2="${yA(maxA * f)}" stroke="${CC.rule}"/>`
-      + `<text x="${left - 6}" y="${yA(maxA * f) + 4}" text-anchor="end">${chEsc(chFmt(Math.round(maxA * f)))}</text>`
-      + `<text x="${W - right + 6}" y="${yB(maxB * f) + 4}" text-anchor="start" class="ink">${chEsc(chFmt(Math.round(maxB * f)))}</text>`;
+    g += `<line x1="${left}" x2="${W - right}" y1="${yA(maxA * f)}" y2="${yA(maxA * f)}" stroke="${CC.rule}"/>`;
+    ax += `<text x="${left - 6}" y="${yA(maxA * f) + 4}" text-anchor="end">${chEsc(chFmt(Math.round(maxA * f)))}</text>`;
+    axR += `<text x="6" y="${yB(maxB * f) + 4}" text-anchor="start" class="ink">${chEsc(chFmt(Math.round(maxB * f)))}</text>`;
   });
   items.forEach((it, i) => {
     const cx = left + i * sw + sw / 2;
@@ -143,7 +143,8 @@ function dualSeriesChart(items, o = {}) {
   items.forEach((it, i) => { const cx = left + i * sw + sw / 2; if (it.b == null) flush(); else seg.push(`${cx},${yB(it.b)}`); });
   flush();
   items.forEach((it, i) => { if (it.b != null) g += `<circle cx="${left + i * sw + sw / 2}" cy="${yB(it.b)}" r="3.5" fill="${CC.navy}" stroke="${CC.paper}" stroke-width="2"/>`; });
-  return `<div class="chart-wrap"><svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${chEsc(o.aria || "Chart")}">${g}</svg></div>`;
+  const pw = W - left - right;
+  return `<div class="chart-sticky"><svg class="chart chart-axis" width="${left}" height="${H}" viewBox="0 0 ${left} ${H}" aria-hidden="true">${ax}</svg><div class="chart-wrap"><svg class="chart" width="${pw}" height="${H}" viewBox="${left} 0 ${pw} ${H}" role="img" aria-label="${chEsc(o.aria || "Chart")}">${g}</svg></div><svg class="chart chart-axis" width="${right}" height="${H}" viewBox="0 0 ${right} ${H}" aria-hidden="true">${axR}</svg></div>`;
 }
 
 /* ---- win % line (0–100) with events-entered bars underneath and medal dots: items = [{short, label, value|null, events, medals, tip}] ---- */
