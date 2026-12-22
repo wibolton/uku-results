@@ -570,3 +570,7 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .games .sc { width: 62px; font-size: 19px; }
   footer { font-size: 11.5px; }
 }
+
+/* shared gender / age tag above final standings */
+.shared-tag { margin: 0 0 8px; }
+.shared-tag .sect { margin-left: 0; }

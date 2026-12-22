@@ -131,6 +131,15 @@ function tournament({ parts }) {
   const byStage = {};
   for (const g of games) (byStage[g.stage || "other"] ||= []).push(g);
   const champ = standings.find((s) => s.rank === 1);
+  /* A gender / age group shared by more than half the teams is shown once above the standings; only teams that differ keep their own label. */
+  const majority = (key) => {
+    const counts = {};
+    standings.forEach((st) => { if (st[key]) counts[st[key]] = (counts[st[key]] || 0) + 1; });
+    const [v, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
+    return v && n > standings.length / 2 ? v : null;
+  };
+  const sharedG = majority("tg"), sharedA = majority("ta");
+  const sharedTagHtml = sect(sharedG, sharedA).trim() ? `<p class="shared-tag">${sect(sharedG, sharedA).trim()}</p>` : "";
   const meta = join([t.season ? L.season(t.season) : "", esc(join2([label(t.category), label(t.gender), nonSenior(t.age_category), t.tier, label(t.pitch_type), t.tournament_type])),
     esc(join2([t.region, t.location])), t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Source ↗</a>` : ""]);
   /* Knockout games decided for 1st or 3rd place, read from the final standings (a pool game between the same two teams is not tagged). */
@@ -231,8 +240,8 @@ function tournament({ parts }) {
   app.innerHTML = head(join2([label(t.category), label(t.gender)]) || "Tournament", esc(t.name), meta,
       champ ? `<div class="champ"><b>Champion</b>${L.team(champ.club_id, champ.name, champ.tg, champ.ta)}</div>` : "")
     + podium
-    + (standings.length ? `<section class="sec"><h2>Final standings</h2><table><thead><tr><th>#</th><th>Team</th>${standings.some((s) => s.g) ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
-        ${standings.map((s) => `<tr><td class="rk"><span class="${s.rank <= 3 ? "p" + s.rank : ""}">${s.rank}</span></td><td class="team">${L.teamPage(s.team_id, s.name, s.tg, s.ta)}</td>
+    + (standings.length ? `<section class="sec"><h2>Final standings</h2>${sharedTagHtml}<table><thead><tr><th>#</th><th>Team</th>${standings.some((s) => s.g) ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
+        ${standings.map((s) => `<tr><td class="rk"><span class="${s.rank <= 3 ? "p" + s.rank : ""}">${s.rank}</span></td><td class="team">${L.teamPage(s.team_id, s.name, s.tg !== sharedG ? s.tg : null, s.ta !== sharedA ? s.ta : null)}</td>
           ${standings.some((x) => x.g) ? `<td class="n num">${s.g ? `${s.w || 0}–${s.l || 0}` : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table></section>` : "")
     + (games.length ? Object.entries(byStage).map(([stage, gs]) => {
         if (/pool/i.test(stage)) return poolsSection(gs);
