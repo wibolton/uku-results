@@ -108,8 +108,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 td.num { font-family: var(--display); font-weight: 600; font-size: 17px; }
 .rk { font-family: var(--display); font-weight: 700; font-size: 19px; width: 38px; }
 .rk span { display: inline-block; min-width: 26px; text-align: center; }
-.rk .p1 { background: var(--accent); color: var(--navy); }
-.rk .p2, .rk .p3 { box-shadow: inset 0 0 0 1.5px var(--navy); }
+.rk .p1 { background: #f2c94c; color: #3a2d00; }
+.rk .p2 { background: #d5d9de; color: #2b3138; }
+.rk .p3 { background: #d9a577; color: #3b2208; }
 .team a { font-weight: 600; }
 .dim { color: var(--muted); }
 .t-sub { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
@@ -355,7 +356,7 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .seg-a { justify-self: end; }
 @media (max-width: 600px) { .seg-row.has-act { grid-template-columns: 1fr auto auto; } .seg-row.has-act .seg-a { grid-row: 1; grid-column: 3; } }
 .vs { font-style: normal; color: var(--accent-hi); font-size: .6em; margin: 0 .25em; vertical-align: .15em; }
-.res { font-weight: 600; } .res.w { color: var(--win); } .res.l { color: var(--loss); }
+.res { font-weight: 600; } .res.w { color: var(--win); } .res.l { color: var(--loss); } .res.d { color: #8d949f; }
 .sc2 { font-family: var(--display); font-weight: 700; font-size: 18px; }
 #h2h-opp { max-width: 100%; font: inherit; padding: 6px 8px; }
 /* nested spans inside a strip figure (W–D–L, goal difference) keep the figure's size, not the label's */

@@ -201,7 +201,7 @@ function stackedColumns(items, keys, colours, o = {}) {
 /* ---- finishing positions over time: one dot per tournament (rank 1 at the top), x = season ----
    entries = [{season, rank, group, tip:[...], href}], seasons = chronological list covering the range */
 function placementChart(entries, seasons, o = {}) {
-  const sw = o.sw || 34, h = 190, base = 16, left = 40, right = 56;  // left: fixed rank-label gutter; right: fixed gutter for the "podium" label, both kept on screen while the plot scrolls
+  const sw = o.sw || 34, h = 190, base = 16, left = 40, right = 12;  // left: fixed rank-label gutter, kept on screen while the plot scrolls
   const idx = Object.fromEntries(seasons.map((s, i) => [s, i]));
   const ranked = entries.filter((e) => e.rank != null && idx[e.season] != null);
   if (!ranked.length) return "";
@@ -212,15 +212,12 @@ function placementChart(entries, seasons, o = {}) {
   let g = "", ax = "", axR = "";  // ax: rank labels (left gutter); axR: podium label (right gutter)
   const tx = W - right + 6;
   [1, 3, 5, 10, 20, 40, 80].filter((t) => t <= maxRank).forEach((t) => { g += `<line x1="${left}" x2="${W - right}" y1="${ys(t)}" y2="${ys(t)}" stroke="${CC.rule}"/>`; ax += `<text x="${left - 6}" y="${ys(t) + 4}" text-anchor="end">${t}</text>`; });
-  const py = (ys(3) + ys(4)) / 2;
-  g += `<line x1="${left}" x2="${W - right}" y1="${py}" y2="${py}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
-  axR += `<text x="${tx}" y="${py - 6}">podium</text>`;
   seasons.forEach((s, i) => { if (i % every === 0) g += `<text x="${left + i * sw + sw / 2}" y="${base + h + 18}" text-anchor="middle">${chEsc(s.length === 7 ? s.slice(2) : s)}</text>`; });
   const seen = {};
   ranked.sort((a, b) => b.rank - a.rank).forEach((e) => {
     const i = idx[e.season], k = seen[e.season] = (seen[e.season] || 0) + 1;
-    const cx = left + i * sw + sw / 2 + (((k - 1) % 4) - 1.5) * 6, cy = ys(e.rank), col = e.colour || CC.navy;
-    const dot = `<circle cx="${cx}" cy="${cy}" r="${e.rank <= 3 ? 6 : 4.5}" fill="${col}" stroke="${CC.paper}" stroke-width="2"/>`;
+    const cx = left + i * sw + sw / 2 + (((k - 1) % 4) - 1.5) * 6, cy = ys(e.rank), col = e.colour || CC.navy, ring = e.rank === 1 ? "#f2c94c" : e.rank === 2 ? "#d5d9de" : e.rank === 3 ? "#d9a577" : CC.paper;  // podium dots keep their gender fill and get a medal ring
+    const dot = `<circle cx="${cx}" cy="${cy}" r="${e.rank <= 3 ? 6 : 4.5}" fill="${col}" stroke="${ring}" stroke-width="${e.rank <= 3 ? 3 : 2}"/>`;
     const hit = `<circle cx="${cx}" cy="${cy}" r="12" fill="transparent" class="hit" ${tipAttr(e.tip)}/>`;
     g += e.href ? `<a href="${chEsc(e.href)}">${dot}${hit}</a>` : dot + hit;
   });
