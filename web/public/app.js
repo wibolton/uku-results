@@ -229,9 +229,9 @@ const collapseClose = (n) => (n > COLLAPSE_N ? `<button type="button" class="mor
 function tournamentTable(rows, { showSeason = true, collapseAfter = null } = {}) {
   if (!rows.length) return '<p class="empty">No tournaments match these filters.</p>';
   return `<table class="tourn"><thead><tr><th>Tournament</th>${showSeason ? "<th>Season</th>" : ""}<th>Division</th><th>Champion</th><th class="n">Teams</th></tr></thead><tbody>
-    ${rows.map((r, i) => `<tr${collapseAfter != null && i >= collapseAfter ? ' class="more"' : ""}><td class="team">${L.t(r.id, r.name)}</td>${showSeason ? `<td>${L.season(r.season)}</td>` : ""}
-      <td class="tag">${esc(join2([label(r.category), label(r.gender), nonSenior(r.age_category), r.tier, r.pitch_type]))}</td>
-      <td class="team">${r.champ ? L.team(r.champ_club, r.champ, r.champ_g, r.champ_a) : '<span class="dim">–</span>'}</td><td class="n num">${r.n_teams ? fmt(r.n_teams) : '<span class="dim">–</span>'}</td></tr>`).join("")}
+    ${rows.map((r, i) => `<tr${collapseAfter != null && i >= collapseAfter ? ' class="more"' : ""}><td class="team t-name">${L.t(r.id, r.name)}</td>${showSeason ? `<td class="t-season">${L.season(r.season)}</td>` : ""}
+      <td class="tag t-div">${esc(join2([label(r.category), label(r.gender), nonSenior(r.age_category), r.tier, r.pitch_type]))}</td>
+      <td class="team t-champ">${r.champ ? L.team(r.champ_club, r.champ, r.champ_g, r.champ_a) : '<span class="dim">–</span>'}</td><td class="n num t-n">${r.n_teams ? fmt(r.n_teams) : '<span class="dim">–</span>'}</td></tr>`).join("")}
     </tbody></table>`;
 }
 const TCOLS = `t.id, t.name, t.season, t.category, t.gender, t.age_category, t.pitch_type, t.tier, t.n_games,
@@ -322,7 +322,7 @@ function recordTable(query, extraWhere = [], extraParams = [], { limit = 40, min
       GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${order} LIMIT ${limit}`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
   if (!rows.length) return `<p class="empty">No clubs with ${minGames}+ games for these filters.</p>`;
   const th = (label, key, active, title) => `<th class="n${active ? " sorted" : ""}"><a href="${qhref("sort", key)}" title="${title || "Sort by " + label}">${label}${active ? " ▾" : ""}</a></th>`;
-  return `<table><thead><tr><th>#</th><th>Club</th>${th("Medals", "medals", sort === "medals", "Sort by gold, then silver, then bronze")}<th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th>${th("Win %", "", sort === "win")}<th class="n">PF–PA</th>${th("GD", "gd", sort === "gd")}<th class="n">GD/game</th></tr></thead><tbody>
+  return `<table class="season-t"><thead><tr><th>#</th><th>Club</th>${th("Medals", "medals", sort === "medals", "Sort by gold, then silver, then bronze")}<th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th>${th("Win %", "", sort === "win")}<th class="n">PF–PA</th>${th("GD", "gd", sort === "gd")}<th class="n">GD/game</th></tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.club(r.id, r.name)}</td><td class="n num dim">${r.gold + r.silver + r.bronze || "–"}</td>${med(r.gold, "medal g")}${med(r.silver, "medal s")}${med(r.bronze, "medal b")}<td class="n num dim">${r.g}</td><td class="n num">${r.w}–${r.l}</td>
       <td class="n num">${pct(r.win)}<span class="wl"><i style="width:${r.win * 100}%"></i></span></td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.gd)}</td><td class="n num">${(r.gd / r.g > 0 ? "+" : "") + (r.gd / r.g).toFixed(1)}</td></tr>`).join("")}</tbody></table>
     <p class="note" style="margin-top:8px">${minGames}+ games · medals = 1st/2nd/3rd place finishes, including events with standings only · intra-club games excluded · GD = points scored minus points conceded. Win % counts drawn games as not won, so it can be lower than W–L suggests.</p>`;
@@ -688,7 +688,7 @@ function clubs({ query }) {
     ${ctypeSelect(query)}
     <div><label>Min games</label><select data-k="min" class="${query.min ? "on" : ""}">${opt("", "Any")}${opt("10", "10+")}${opt("25", "25+")}${opt("50", "50+")}${opt("100", "100+")}</select></div>
     <div><label>Min events</label><select data-k="minev" class="${query.minev ? "on" : ""}">${optE("", "Any")}${optE("2", "2+")}${optE("5", "5+")}${optE("10", "10+")}${optE("20", "20+")}${optE("50", "50+")}</select></div></div>
-    <div class="sec" style="margin-top:14px"><table><thead><tr>${th("Club", "name", "")}<th>Type</th>${th("Events", "events")}${th("Games", "games")}${th("Titles", "titles")}${th("Win %", "win")}${th("GD", "gd")}</tr></thead><tbody>
+    <div class="sec" style="margin-top:14px"><table class="clubs-t"><thead><tr>${th("Club", "name", "")}<th>Type</th>${th("Events", "events")}${th("Games", "games")}${th("Titles", "titles")}${th("Win %", "win")}${th("GD", "gd")}</tr></thead><tbody>
     ${rows.map((r) => `<tr><td class="team">${L.club(r.id, r.name)}</td><td class="tag">${esc(r.club_type || "")}</td><td class="n num">${fmt(r.tourneys)}</td><td class="n num">${fmt(r.games)}</td><td class="n num">${r.gold || '<span class="dim">–</span>'}</td><td class="n num">${r.games >= 10 ? pct(r.win) : '<span class="dim">–</span>'}</td><td class="n num">${r.games ? gd(r.gd) : "–"}</td></tr>`).join("")}
     </tbody></table></div>`;
   bindFilters();
