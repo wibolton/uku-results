@@ -71,10 +71,15 @@ function stats({ query }) {
     ? `<div class="pager" data-per="${PER}">${html}<div class="pager-nav"><button type="button" data-dir="-1">‹ Previous</button><span></span><button type="button" data-dir="1">Next ›</button></div></div>`
     : html;
   // Rivalry: two teams stacked, with the record and games on the right.
-  // Rivalry row: names with "v" between, and the record and games on the right. A gender / age tag shared by both teams sits on the "v" line.
-  // `link` is an optional Vs button; `extra` is an optional expandable part under the row.
-  const rivRow = (a, b, r, { mid = "v", link = "", extra = "" } = {}) => `<div class="riv-row"><div class="riv-main"><div class="riv-names"><div>${a}</div><div class="riv-vs">${mid}</div><div>${b}</div></div>`
-    + `<div class="riv-meta"><b>${r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</b><span>${r.g} games</span>${link}</div></div>${extra}</div>`;
+  // Rivalry row: the two teams on one title line (a shared gender / age tag at the end), then a footer with a win / draw / loss bar,
+  // the record and games, and the Vs button. `extra` is an optional expandable part under the row.
+  const rivRow = (a, b, r, { tag = "", link = "", extra = "" } = {}) => {
+    const seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
+    const rec = r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`;
+    return `<div class="riv-row"><div class="riv-title">${a}<span class="riv-v">v</span>${b}${tag}</div>`
+      + `<div class="riv-foot"><div class="riv-bar">${seg(r.w, CC.win)}${seg(r.d || 0, CC.silver)}${seg(r.l, CC.loss)}</div>`
+      + `<span class="riv-rec"><b>${rec}</b> · ${r.g} games</span>${link}</div>${extra}</div>`;
+  };
   // One team-vs-team pairing with its win / draw / loss bar, as on the club page.
   const pairItem = (p, max) => {
     const d = p.g - p.w - p.l, seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
@@ -98,10 +103,10 @@ function stats({ query }) {
         ? more(rivals, `<div class="riv-list">${rivals.map((r) => {
           if (byTeam) {
             const same = r.g1 === r.g2 && r.a1 === r.a2;
-            const mid = same && sect(r.g1, r.a1).trim() ? `v${sect(r.g1, r.a1)}` : "v";
+            const tag = same ? sect(r.g1, r.a1) : "";
             const link = `<a class="h2h-link" href="#/h2h/${r.id1}/${r.id2}" aria-label="View head to head: ${esc(r.n1)} v ${esc(r.n2)}">Vs</a>`;
             return same
-              ? rivRow(L.teamPage(r.id1, r.n1, null, null), L.teamPage(r.id2, r.n2, null, null), r, { mid, link })
+              ? rivRow(L.teamPage(r.id1, r.n1, null, null), L.teamPage(r.id2, r.n2, null, null), r, { tag, link })
               : rivRow(L.teamPage(r.id1, r.n1, r.g1, r.a1), L.teamPage(r.id2, r.n2, r.g2, r.a2), r, { link });
           }
           const ps = pairsByClub[`${r.id1}|${r.id2}`] || [];

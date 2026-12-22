@@ -371,16 +371,17 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .pager-nav button:disabled { opacity: .35; cursor: default; }
 .pager-nav span { color: var(--muted); text-align: center; }
 /* rivalry cards */
-.riv-row { padding: 10px 0; border-bottom: 1px solid var(--rule); }
-.riv-main { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.riv-names { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.riv-vs { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.riv-vs .sect { display: inline-block; margin: 0 0 0 6px; vertical-align: middle; }
-.riv-meta { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
-.riv-meta b { display: block; font-size: 17px; color: var(--navy); }
-.riv-meta span { font-size: 13px; color: var(--muted); }
-.riv-meta .h2h-link { margin-top: 6px; }
-.riv-row > .vs-group { margin-top: 6px; }
+.riv-row { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.riv-title { font-weight: 600; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.riv-v { color: var(--muted); font-weight: 400; margin: 0 6px; font-size: 13px; }
+.riv-title .sect { display: inline-block; margin: 0 0 0 6px; vertical-align: middle; }
+.riv-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.riv-bar { flex: 1 1 auto; min-width: 40px; display: flex; gap: 2px; height: 8px; }
+.riv-bar i { display: block; border-radius: 4px; min-width: 4px; }
+.riv-rec { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.riv-rec b { color: var(--ink); font-size: 14px; }
+.riv-foot .h2h-link { flex: none; }
+.riv-row > .vs-group { margin-top: 8px; }
 /* head to head */
 .h2h-link { display: inline-block; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--navy); background: var(--accent); border-radius: 3px; padding: 3px 12px; min-width: 40px; text-align: center; text-decoration: none; white-space: nowrap; }
 .h2h-link:hover, .h2h-link:focus-visible { background: var(--navy); color: var(--accent-hi); }
