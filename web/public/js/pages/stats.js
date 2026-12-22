@@ -40,6 +40,14 @@ function stats({ query }) {
         FROM club_results r ${joinT("r")} JOIN clubs c1 ON c1.id = r.club_id JOIN clubs c2 ON c2.id = r.opp_club_id
         ${rivalWhere} r.club_id < r.opp_club_id
         GROUP BY r.club_id, r.opp_club_id ORDER BY g DESC, c1.name`, [...base, ...c1.params, ...c2.params]);
+  // Team-vs-team pairings inside each club rivalry, for the club view's expandable list. One row per team pair, from the lower club's side.
+  const clubTeamPairs = byTeam ? [] : q(`SELECT tm.id tid, tm.name tname, o.id oid, o.name oname, tm.club_id ca, o.club_id cb, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l
+      FROM results r ${joinT("r")} JOIN teams tm ON tm.id = r.team_id JOIN teams o ON o.id = r.opp_id
+      JOIN clubs c1 ON c1.id = tm.club_id JOIN clubs c2 ON c2.id = o.club_id
+      ${rivalWhere} tm.club_id < o.club_id
+      GROUP BY tm.id, o.id ORDER BY g DESC`, [...base, ...c1.params, ...c2.params]);
+  const pairsByClub = {};
+  clubTeamPairs.forEach((p) => { (pairsByClub[`${p.ca}|${p.cb}`] ||= []).push(p); });
   const most = byTeam
     ? q(`SELECT tm.id, tm.name, tm.gender tg, tm.age_category ta, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(*) g FROM results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
@@ -63,9 +71,16 @@ function stats({ query }) {
     ? `<div class="pager" data-per="${PER}">${html}<div class="pager-nav"><button type="button" data-dir="-1">‹ Previous</button><span></span><button type="button" data-dir="1">Next ›</button></div></div>`
     : html;
   // Rivalry: two teams stacked, with the record and games on the right.
-  // A shared gender / age tag is shown once under the pair; different tags stay on each team.
-  const rivRow = (a, b, r, tag = "") => `<div class="riv-row"><div class="riv-names"><div>${a}</div><div class="riv-vs">v</div><div>${b}</div>${tag ? `<div class="riv-tag">${tag.trim()}</div>` : ""}</div>`
-    + `<div class="riv-meta"><b>${r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</b><span>${r.g} games</span></div></div>`;
+  // Rivalry row: names with "v" between, and the record and games on the right. A gender / age tag shared by both teams sits on the "v" line.
+  // `link` is an optional Vs button; `extra` is an optional expandable part under the row.
+  const rivRow = (a, b, r, { mid = "v", link = "", extra = "" } = {}) => `<div class="riv-row"><div class="riv-main"><div class="riv-names"><div>${a}</div><div class="riv-vs">${mid}</div><div>${b}</div></div>`
+    + `<div class="riv-meta"><b>${r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</b><span>${r.g} games</span>${link}</div></div>${extra}</div>`;
+  // One team-vs-team pairing with its win / draw / loss bar, as on the club page.
+  const pairItem = (p, max) => {
+    const d = p.g - p.w - p.l, seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
+    return `<li><div class="vs-main"><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></div>`
+      + `<div class="vs-bar" style="width:${(p.g / max) * 100}%">${seg(p.w, CC.win)}${seg(d, CC.silver)}${seg(p.l, CC.loss)}</div></li>`;
+  };
 
   const panels = [
     { tab: "Most titles", note: "First places, counted in each separate event or division tier.",
@@ -80,11 +95,20 @@ function stats({ query }) {
           winpct.map((r) => `<tr><td class="team">${who(r)}</td><td class="n num dim">${r.g}</td><td class="n num">${pct(r.w / r.g)}</td><td class="n num">${gd(r.gd)}</td></tr>`).join(""))) : "") },
     { tab: "Biggest rivalries", note: `Pairs of ${byTeam ? "teams" : "clubs"} who have played each other the most.`,
       body: rivals.length
-        ? more(rivals, `<div class="riv-list">${rivals.map((r) => byTeam
-          ? (r.g1 === r.g2 && r.a1 === r.a2
-            ? rivRow(L.teamPage(r.id1, r.n1, null, null), L.teamPage(r.id2, r.n2, null, null), r, sect(r.g1, r.a1))
-            : rivRow(L.teamPage(r.id1, r.n1, r.g1, r.a1), L.teamPage(r.id2, r.n2, r.g2, r.a2), r))
-          : rivRow(L.club(r.id1, r.n1), L.club(r.id2, r.n2), r)).join("")}</div>`)
+        ? more(rivals, `<div class="riv-list">${rivals.map((r) => {
+          if (byTeam) {
+            const same = r.g1 === r.g2 && r.a1 === r.a2;
+            const mid = same && sect(r.g1, r.a1).trim() ? `v${sect(r.g1, r.a1)}` : "v";
+            const link = `<a class="h2h-link" href="#/h2h/${r.id1}/${r.id2}" aria-label="View head to head: ${esc(r.n1)} v ${esc(r.n2)}">Vs</a>`;
+            return same
+              ? rivRow(L.teamPage(r.id1, r.n1, null, null), L.teamPage(r.id2, r.n2, null, null), r, { mid, link })
+              : rivRow(L.teamPage(r.id1, r.n1, r.g1, r.a1), L.teamPage(r.id2, r.n2, r.g2, r.a2), r, { link });
+          }
+          const ps = pairsByClub[`${r.id1}|${r.id2}`] || [];
+          const max = Math.max(...ps.map((p) => p.g), 1);
+          const extra = ps.length ? `<details class="vs-group"><summary>Team pairings</summary><ul class="vs-list">${ps.map((p) => pairItem(p, max)).join("")}</ul></details>` : "";
+          return rivRow(L.club(r.id1, r.n1), L.club(r.id2, r.n2), r, { extra });
+        }).join("")}</div>`)
         : `<p class="empty">No data for these filters.</p>` },
   ];
 
