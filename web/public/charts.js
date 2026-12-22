@@ -218,7 +218,7 @@ function placementChart(entries, seasons, o = {}) {
   const seen = {};
   ranked.sort((a, b) => b.rank - a.rank).forEach((e) => {
     const i = idx[e.season], k = seen[e.season] = (seen[e.season] || 0) + 1;
-    const cx = left + i * sw + sw / 2 + (((k - 1) % 4) - 1.5) * 6, cy = ys(e.rank), col = e.colour || CC.navy;
+    const cx = left + i * sw + sw / 2 + (((k - 1) % 4) - 1.5) * 6, cy = ys(e.rank), col = e.rank === 1 ? "#f2c94c" : e.rank === 2 ? "#d5d9de" : e.rank === 3 ? "#d9a577" : (e.colour || CC.navy);  // podium dots take the medal colour
     const dot = `<circle cx="${cx}" cy="${cy}" r="${e.rank <= 3 ? 6 : 4.5}" fill="${col}" stroke="${CC.paper}" stroke-width="2"/>`;
     const hit = `<circle cx="${cx}" cy="${cy}" r="12" fill="transparent" class="hit" ${tipAttr(e.tip)}/>`;
     g += e.href ? `<a href="${chEsc(e.href)}">${dot}${hit}</a>` : dot + hit;
