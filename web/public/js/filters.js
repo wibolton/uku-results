@@ -21,6 +21,9 @@ const DIVISIONS = [
 ];
 function filterSql(query, extra = []) {
   const where = [...extra], params = [];
+  // season range from the two-ended slider: seasons are "YYYY-YY", so string order is chronological
+  if (query.season_from) { where.push("t.season >= ?"); params.push(query.season_from); }
+  if (query.season_to) { where.push("t.season <= ?"); params.push(query.season_to); }
   for (const [k, , col] of FILTERS) {
     if (!query[k]) continue;
     if (k === "div") {
@@ -57,12 +60,36 @@ function ctypeSelect(query) {
 }
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
-function filterBar(query, { search = false, only, within, extra = "", extraActive = false } = {}) {
+/* Two-ended season slider: thumbs pick the first and last season. Each thumb's change sets season_from / season_to (an end thumb at the extreme clears its limit). */
+function seasonSlider(vals, query) {
+  const n = vals.length;
+  if (n < 2) return "";
+  const at = (s, dflt) => (s && vals.indexOf(s) >= 0 ? vals.indexOf(s) : dflt);
+  const a = at(query.season_from, 0), b = at(query.season_to, n - 1);
+  const data = esc(JSON.stringify(vals));
+  return `<div class="season-slider"><label>Seasons</label><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><div class="season-span">${esc(vals[a])} to ${esc(vals[b])}</div></div>`;
+}
+/* Keeps the thumbs in order while dragging; `moved` is the thumb being dragged, which is the only one that can need pulling back. */
+function updateSeasonSlider(moved) {
+  const slider = moved.closest(".season-slider");
+  const [f, t] = slider.querySelectorAll("input");
+  if (+f.value > +t.value) { if (moved === f) f.value = t.value; else t.value = f.value; }
+  const vals = JSON.parse(f.dataset.vals), n = vals.length, a = +f.value, b = +t.value;
+  const r = slider.querySelector(".season-range");
+  r.style.setProperty("--a", `${(a / (n - 1)) * 100}%`);
+  r.style.setProperty("--b", `${(b / (n - 1)) * 100}%`);
+  slider.querySelector(".season-span").textContent = `${vals[a]} to ${vals[b]}`;
+}
+function filterBar(query, { search = false, only, within, extra = "", extraActive = false, seasonRange = false } = {}) {
   let active = extraActive ? 1 : 0;
   let fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
     let vals = k === "div"
       ? DIVISIONS.filter((d) => q(`SELECT 1 FROM tournaments t WHERE ${d[2]}${within ? " AND " + within.sql : ""} LIMIT 1`, within ? within.params : []).length).map((d) => d[0])
       : q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
+    if (k === "season" && seasonRange) {  // range slider: ascending order, and both limits count as one active filter
+      if (query.season_from || query.season_to) active++;
+      return seasonSlider(vals, query);
+    }
     if (query[k]) active++;
     if (k === "season") vals.reverse();
     if (k === "gender") vals = vals.filter((v) => v !== "men");  // folded into "Open / Men"
@@ -135,6 +162,15 @@ function bindFilters() {
     app.querySelectorAll(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", filtersOpen));
   }));
   app.querySelectorAll(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
+  app.querySelectorAll(".season-slider input[data-range]").forEach((el) => {
+    el.addEventListener("input", () => updateSeasonSlider(el));
+    el.addEventListener("change", () => {
+      updateSeasonSlider(el);
+      const vals = JSON.parse(el.dataset.vals), i = +el.value, k = el.dataset.range;
+      const atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;  // an end at the extreme means no limit
+      setQuery(k, atEnd ? "" : vals[i]);
+    });
+  });
   // Search boxes apply as you type (after a short pause); the page re-renders, so the cursor is put back afterwards.
   const box = app.querySelector('.filters input[data-k="q"]');
   if (box) {
