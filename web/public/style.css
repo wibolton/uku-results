@@ -387,3 +387,18 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .h2h-side b { font-size: 64px; } .h2h-mid b { font-size: 36px; } .h2h-side span { font-size: 17px; }
   .h2h-goals b { font-size: 26px; } .hl-v { font-size: 32px; }
 }
+
+/* about page: text column plus a side panel, so wide screens aren't half empty */
+.about-grid { display: grid; grid-template-columns: minmax(0, 68ch) minmax(260px, 360px); gap: 48px; justify-content: space-between; align-items: start; }
+.about-side { align-self: start; }
+.about-side h2 { font-size: 24px; padding-top: 10px; border-top: 3px solid var(--navy); margin-bottom: 8px; }
+.about-figs { display: grid; grid-template-columns: 1fr 1fr; }
+.about-figs div { padding: 14px 0 12px; border-bottom: 1px solid var(--rule); }
+.about-figs .wide { grid-column: 1 / -1; }
+.about-figs b { display: block; font-family: var(--display); font-weight: 700; font-size: 42px; line-height: 1; }
+.about-figs span { font-family: var(--display); font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.about-cta { margin-top: 22px; padding: 16px; background: var(--navy); color: #fff; display: flex; flex-direction: column; gap: 4px; }
+.about-cta b { font-family: var(--display); font-size: 22px; text-transform: uppercase; letter-spacing: .02em; }
+.about-cta span { color: #aab3c8; font-size: 14px; margin-bottom: 10px; }
+.about-cta .report { align-self: flex-start; background: var(--accent); color: var(--navy); text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; padding: 6px 12px; }
+@media (max-width: 900px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } .about-side { order: -1; } .about-cta { display: none; } }
