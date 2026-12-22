@@ -14,7 +14,7 @@ function home({ query }) {
       <h1>UK Ultimate <em>results</em></h1>
       <p>Results, standings and scores from UK Ultimate tournaments, ${c.y0} to ${c.y1}. Browse by club, season or division.${updatedNote()}</p>
       <div class="searchbox"><input type="search" id="gs" placeholder="Search clubs and tournaments" autocomplete="off"><div id="sr" class="results" hidden></div></div>
-      <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div><div><b>${fmt(c.goals)}</b><span>Goals</span></div></div>
+      <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(c.goals)}</b><span>Goals</span></div></div>
     </div></div>
     <section class="sec"><h2>Browse by season</h2>${seasonPicker(seasons)}</section>
     <section class="sec"><h2>Latest results <small><a href="#/tournaments">All tournaments →</a></small></h2>${filterBar(query, { only: [...SCOPE, "season", "tier", "type"] })}${recent.length ? `<div class="latest">${tournamentTable(recent, { collapseAfter: 5 })}${recent.length > 5 ? `<button type="button" class="more-toggle" onclick="const w=this.closest('.latest');w.classList.toggle('open');this.textContent=w.classList.contains('open')?'Show fewer':'Show ${recent.length - 5} more'">Show ${recent.length - 5} more</button>` : ""}</div>` : '<p class="empty">Nothing for these filters.</p>'}</section>
