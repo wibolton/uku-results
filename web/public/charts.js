@@ -212,8 +212,6 @@ function placementChart(entries, seasons, o = {}) {
   let g = "", ax = "", axR = "";  // ax: rank labels (left gutter); axR: podium label (right gutter)
   const tx = W - right + 6;
   [1, 3, 5, 10, 20, 40, 80].filter((t) => t <= maxRank).forEach((t) => { g += `<line x1="${left}" x2="${W - right}" y1="${ys(t)}" y2="${ys(t)}" stroke="${CC.rule}"/>`; ax += `<text x="${left - 6}" y="${ys(t) + 4}" text-anchor="end">${t}</text>`; });
-  const py = (ys(3) + ys(4)) / 2;
-  g += `<line x1="${left}" x2="${W - right}" y1="${py}" y2="${py}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
   seasons.forEach((s, i) => { if (i % every === 0) g += `<text x="${left + i * sw + sw / 2}" y="${base + h + 18}" text-anchor="middle">${chEsc(s.length === 7 ? s.slice(2) : s)}</text>`; });
   const seen = {};
   ranked.sort((a, b) => b.rank - a.rank).forEach((e) => {
