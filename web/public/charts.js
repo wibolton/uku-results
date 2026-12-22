@@ -201,7 +201,7 @@ function stackedColumns(items, keys, colours, o = {}) {
 /* ---- finishing positions over time: one dot per tournament (rank 1 at the top), x = season ----
    entries = [{season, rank, group, tip:[...], href}], seasons = chronological list covering the range */
 function placementChart(entries, seasons, o = {}) {
-  const sw = o.sw || 34, h = 190, base = 16, left = 44, right = 56;
+  const sw = o.sw || 34, h = 190, base = 16, left = 10, right = 30;  // right: fixed y-axis gutter for the rank labels, kept on screen while the plot scrolls
   const idx = Object.fromEntries(seasons.map((s, i) => [s, i]));
   const ranked = entries.filter((e) => e.rank != null && idx[e.season] != null);
   if (!ranked.length) return "";
@@ -209,10 +209,11 @@ function placementChart(entries, seasons, o = {}) {
   const W = left + seasons.length * sw + right, H = base + h + 26;
   const ys = (r) => base + ((Math.sqrt(r) - 1) / (Math.sqrt(maxRank) - 1)) * h;
   const every = Math.max(1, Math.ceil(46 / sw));
-  let g = "";
-  [1, 3, 5, 10, 20, 40, 80].filter((t) => t <= maxRank).forEach((t) => { g += `<line x1="${left}" x2="${W - right}" y1="${ys(t)}" y2="${ys(t)}" stroke="${CC.rule}"/><text x="${left - 6}" y="${ys(t) + 4}" text-anchor="end">${t}</text>`; });
+  let g = "", ax = "";  // ax: y-axis labels and "podium", drawn in the fixed right gutter
+  const tx = W - right + 6;
+  [1, 3, 5, 10, 20, 40, 80].filter((t) => t <= maxRank).forEach((t) => { g += `<line x1="${left}" x2="${W - right}" y1="${ys(t)}" y2="${ys(t)}" stroke="${CC.rule}"/>`; ax += `<text x="${tx}" y="${ys(t) + 4}">${t}</text>`; });
   const py = (ys(3) + ys(4)) / 2;
-  g += `<line x1="${left}" x2="${W - right}" y1="${py}" y2="${py}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - right + 6}" y="${py + 4}">podium</text>`;
+  g += `<line x1="${left}" x2="${W - right}" y1="${py}" y2="${py}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - right - 6}" y="${py - 6}" text-anchor="end">podium</text>`;
   seasons.forEach((s, i) => { if (i % every === 0) g += `<text x="${left + i * sw + sw / 2}" y="${base + h + 18}" text-anchor="middle">${chEsc(s.length === 7 ? s.slice(2) : s)}</text>`; });
   const seen = {};
   ranked.sort((a, b) => b.rank - a.rank).forEach((e) => {
@@ -223,7 +224,8 @@ function placementChart(entries, seasons, o = {}) {
     g += e.href ? `<a href="${chEsc(e.href)}">${dot}${hit}</a>` : dot + hit;
   });
   const groups = o.legend || [];
-  return `<div class="chart-wrap"><svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${chEsc(o.aria || "Finishing positions by season")}">${g}</svg></div>` + (groups.length > 1 ? legendHtml(groups) : "") + `<p class="note">Each dot is one tournament. Higher is better; the scale is compressed so lower finishes stay on the chart.</p>`;
+  const plotW = W - right;
+  return `<div class="chart-sticky"><div class="chart-wrap"><svg class="chart" width="${plotW}" height="${H}" viewBox="0 0 ${plotW} ${H}" role="img" aria-label="${chEsc(o.aria || "Finishing positions by season")}">${g}</svg></div><svg class="chart chart-axis" width="${right}" height="${H}" viewBox="${plotW} 0 ${right} ${H}" aria-hidden="true">${ax}</svg></div>` + (groups.length > 1 ? legendHtml(groups) : "") + `<p class="note">Each dot is one tournament. Higher is better; the scale is compressed so lower finishes stay on the chart.</p>`;
 }
 
 /* ---- thin segmented rows: [{label (html), parts:[{n, colour, name}], total?, text, tip}] ---- */
