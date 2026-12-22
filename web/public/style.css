@@ -477,8 +477,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   table.tourn td.t-n { position: absolute; right: 0; }
   table.tourn tr { position: relative; }
   table.tourn td.t-n .dim { display: none; }
-  /* the champion's boxed badge (Open, Mixed, U14…) repeats what the tournament name already says */
-  table.tourn td.t-champ .sect { display: none; }
+  /* the grey category line (Club · Mixed · Indoor…) repeats what the tournament name already says */
+  table.tourn td.t-div { display: none; }
   table.tourn td.t-n:not(:empty)::after { content: " teams"; font: 500 12px var(--text); color: var(--muted); }
   table.tourn td.t-n { font-size: 15px; top: 13px; right: 0; }
 
