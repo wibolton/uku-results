@@ -322,7 +322,7 @@ th.sorted a::after, th.desc::after { content: " ↓"; } th.asc::after, th.sorted
 .season-group summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; font-size: 14px; color: var(--muted); }
 summary::-webkit-details-marker { display: none; }
 /* side-by-side sections: both tables' heading rules sit on one line, and a first fold starts right under the section title */
-.wide-main > .sec > table thead th { height: 40px; vertical-align: bottom; }
+.wide-main > .sec > table thead th, .wide-main > .sec > .collapsible > table thead th { height: 40px; vertical-align: bottom; }
 .wide-main > .sec > .season-group:first-of-type { padding-top: 0; background: none; }
 .season-group summary h2, .season-group summary h3 { color: var(--ink); min-width: 84px; }
 .season-group summary::before, .chev::before, .tbl summary::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg) translateY(-2px); transition: transform .15s; }

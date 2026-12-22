@@ -8,46 +8,54 @@ import { seasons } from "./seasons";
 import { club, clubs } from "./clubs";
 import type { Row } from "../core";
 /* Pages: an event followed from year to year (a "series": every Uni Men's Indoor Nationals, say), and the list of them.
-   A series is every tournament with the same name once the season and division tier are dropped. Men's and Open count as one.
-   Nothing is guessed beyond the name: regionals whose area changed stay separate series, linked as related. */
+   The data gives each tournament a series_id. Data files from before that column fall back to the name with the season and division tier
+   dropped, and Men's and Open counted as one. Regionals whose area changed stay separate series, linked as related. */
 
 const isTop = (x) => !x.tier || /^(Div|Tier) 1$/.test(x.tier);  // the division whose winner is the event's winner
 const seriesName = (x) => bareName(x.name, x.season).replace(/, (Div|Tier) \d+/, "");
-export const seriesKey = (x) => seriesName(x).replace(/\bMen's\b/, "Open");
-export const seriesSlug = (x) => seriesKey(x).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const keyOf = (name: string) => name.replace(/\bMen's\b/, "Open");
+const nameSlug = (x) => keyOf(seriesName(x)).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const seriesHref = (s: Series) => `#/series/${s.slug}`;
 /* The two ways series relate: the same event for other divisions, and the same event and division elsewhere (another region, venue or tour). */
 export const DIVISION_WORD = /\b(Open|Women's|Mixed|U14|U17|U20)\b\s*/g, PLACE_PART = /\([^)]*\)|\bTour \d+/g;
 
 interface Series { slug: string; name: string; key: string; events: Row[] }
-let SERIES: Map<string, Series>;
+let SERIES: Map<string, Series>, SERIES_OF: Map<number, Series>;
 /* slug -> { slug, name, events } with events newest first. Built once: the data never changes while the page is open. */
 export function allSeries(): Map<string, Series> {
   if (SERIES) return SERIES;
-  SERIES = new Map();
-  for (const t of q(`SELECT ${TCOLS}, t.tournament_type, ${CHAMP_SQL}, (SELECT team_id FROM champions c WHERE c.tournament_id = t.id) champ_team FROM tournaments t WHERE t.season IS NOT NULL ORDER BY t.season DESC, t.tier, t.name`)) {
-    const slug = seriesSlug(t);
-    if (!SERIES.has(slug)) SERIES.set(slug, { slug, name: seriesName(t), key: seriesKey(t), events: [] });
-    SERIES.get(slug)!.events.push(t);
+  SERIES = new Map(); SERIES_OF = new Map();
+  const ids = q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'series'").length > 0;
+  for (const t of q(`SELECT ${TCOLS}, ${ids ? "t.series_id, (SELECT name FROM series WHERE id = t.series_id) series_name" : "NULL series_id, NULL series_name"}, t.tournament_type, ${CHAMP_SQL}, (SELECT team_id FROM champions c WHERE c.tournament_id = t.id) champ_team FROM tournaments t WHERE t.season IS NOT NULL ORDER BY t.season DESC, t.tier, t.name`)) {
+    const slug = t.series_id || nameSlug(t), name = t.series_name || seriesName(t);
+    if (!SERIES.has(slug)) SERIES.set(slug, { slug, name, key: keyOf(name), events: [] });
+    const s = SERIES.get(slug)!;
+    s.events.push(t); SERIES_OF.set(t.id, s);
   }
   return SERIES;
 }
+export const seriesOf = (id: number) => { allSeries(); return SERIES_OF.get(id); };
 export const seasonsIn = (s: Series): string[] => [...new Set(s.events.map((e) => e.season))];
-/* One entry per season, newest first, for one division tier. The top division also covers years with a single, unnumbered division.
+/* What tells apart two events of a series in one season: "Jan", "Pool A". */
+const PART = /\b(Pool \w+|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/;
+/* The events of each season, newest first, for one division tier. The top division also covers years with a single, unnumbered division.
+   Usually one a season; where there are more, each is listed with its `part`.
    If only lower divisions of a season are known, the top one is marked missing: a Div 2 winner never stands in for it. */
 export function winnersByYear(s: Series, tier: string | null = null): Row[] {
   const top = isTop({ tier });
-  return seasonsIn(s).map((season) => {
-    const evs = s.events.filter((e) => e.season === season);
-    const hit = evs.find((e) => (e.tier || null) === tier) || (top && evs.find(isTop));
-    return hit || (top ? { season, missing: true } : null);
-  }).filter((x) => x != null);
+  return seasonsIn(s).flatMap((season): Row[] => {
+    const hits = s.events.filter((e) => e.season === season && (top ? isTop(e) : e.tier === tier));
+    if (hits.length > 1) return hits.map((e) => ({ ...e, part: (e.name.match(PART) || [""])[0] }));
+    return hits.length ? hits : top ? [{ season, missing: true }] : [];
+  });
 }
-/* Clubs by number of wins in a list of years: [{ id, name, n, last }], most first. */
+/* Clubs by number of wins in a list of years: [{ id, name, n, last }], most first. Two wins in one season count once. */
 function winCounts(years: Row[]) {
-  const by = new Map<any, any>();
+  const by = new Map<any, any>(), seen = new Set<string>();
   for (const y of years) {
-    if (!y.champ_club) continue;
+    const k = `${y.champ_club} ${y.season}`;
+    if (!y.champ_club || seen.has(k)) continue;
+    seen.add(k);
     const c = by.get(y.champ_club) || { id: y.champ_club, n: 0, last: y.season };
     c.n++; by.set(y.champ_club, c);
   }
@@ -59,16 +67,16 @@ function clubRecords(years: Row[]): Row[] {
   const ids = years.filter((y) => !y.missing).map((y) => y.id), wins = new Map(winCounts(years).map((c) => [c.id, c.n]));
   if (!ids.length) return [];
   return q(`SELECT c.id, c.name, COUNT(*) apps, SUM(b.best <= 3) top3, SUM(b.best <= 2) finals
-      FROM (SELECT tm.club_id, e.tournament_id, MIN(s.rank) best FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id
+      FROM (SELECT tm.club_id, MIN(s.rank) best FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id
             LEFT JOIN standings s ON s.tournament_id = e.tournament_id AND s.team_id = e.team_id
-            WHERE e.tournament_id IN (${ids.map(() => "?").join(",")}) GROUP BY tm.club_id, e.tournament_id) b
+            WHERE e.tournament_id IN (${ids.map(() => "?").join(",")}) GROUP BY tm.club_id, t.season) b
       JOIN clubs c ON c.id = b.club_id GROUP BY c.id`, ids)
     .map((r): Row => ({ ...r, wins: wins.get(r.id) || 0, top3: r.top3 || 0, finals: r.finals || 0 }))
     .sort((a, b) => b.wins - a.wins || b.finals - a.finals || b.top3 - a.top3 || b.apps - a.apps || a.name.localeCompare(b.name));
 }
 /* A grid of seasons and winners. `current` marks the tournament being viewed. */
 export const winnersRoll = (years: Row[], current?: number) => `<ol class="roll">${years.map((x) => {
-  const body = `<small>${esc(x.season)}</small><b>${x.champ ? esc(x.champ) : "Not recorded"}</b>`;
+  const body = `<small>${esc(x.season)}${x.part ? ` ${esc(noSplit(x.part))}` : ""}</small><b>${x.champ ? esc(x.champ) : "Not recorded"}</b>`;
   return x.missing ? `<li class="none"><span>${body}</span></li>` : `<li${x.id === current ? ' class="on" aria-current="page"' : ""}><a href="#/tournament/${x.id}">${body}</a></li>`;
 }).join("")}</ol>`;
 
@@ -96,7 +104,7 @@ export function series({ parts, query }) {
   const table = (rows) => `<table class="rows series-t"><thead><tr><th>Event</th><th class="hide-s">Latest winner</th><th class="hide-s">Most wins</th><th class="n">Seasons</th></tr></thead><tbody>${rows.map((s) => {
     const years = winnersByYear(s), latest = years.find((y) => y.champ);
     return `<tr><td class="main"><span class="mark ${divClass(s.events[0].gender)}"><a href="${seriesHref(s)}">${esc(noSplit(s.name))}</a></span>${latest ? `<span class="t-sub only-s">${esc(latest.season)} · Won by <b>${esc(latest.champ)}</b></span>` : ""}</td>
-      <td class="hide-s">${latest ? `${L.teamPage(latest.champ_team, latest.champ)} <span class="dim">${esc(latest.season)}</span>` : '<span class="dim">–</span>'}</td><td class="hide-s">${most(years)}</td><td class="n num">${years.length}</td></tr>`;
+      <td class="hide-s">${latest ? `${L.teamPage(latest.champ_team, latest.champ)} <span class="dim">${esc(latest.season)}</span>` : '<span class="dim">–</span>'}</td><td class="hide-s">${most(years)}</td><td class="n num">${seasonsIn(s).length}</td></tr>`;
   }).join("")}</tbody></table>`;
   app.innerHTML = `<div class="pagehead with-tool"><div><h1>Tournaments</h1><p class="sub">${plural(list.length, "event")} held in more than one season, with every year’s winner. One-off events are listed by season.</p></div>${browseSwitch("series", query)}</div>${filterBar(query, { only: SCOPE, search: "Event name" })}
     ${list.length ? [...groups].map(([g, rows], i) => `<details class="season-group"${openAll || i < 1 ? " open" : ""}><summary><h2>${esc(g)}</h2><span>${plural(rows.length, "event")}</span></summary>${table(rows)}</details>`).join("") : noMatches("events")}`;
@@ -105,13 +113,16 @@ export function series({ parts, query }) {
 
 function seriesPage(slug) {
   const s = allSeries().get(slug);
-  if (!s) return notFound("Event");
+  if (!s) {  // an address from before the data had series ids: go to the series that tournament is in now
+    const now = [...allSeries().values()].find((x) => x.events.some((e) => nameSlug(e) === slug));
+    return now ? location.replace(seriesHref(now)) : notFound("Event");
+  }
   const latest = s.events[0], years = winnersByYear(s), counts = winCounts(years), seasons = seasonsIn(s), won = years.find((y) => y.champ);
   const second = (id) => one("SELECT tm.id, tm.name FROM standings s JOIN teams tm ON tm.id = s.team_id WHERE s.tournament_id = ? AND s.rank = 2 LIMIT 1", [id]);
   const rows = years.map((y) => {
     if (y.missing) return `<tr><td class="num">${esc(y.season)}</td><td class="dim">Not recorded</td><td class="hide-s"></td><td></td></tr>`;
     const r = second(y.id);
-    return `<tr><td class="main num"><a href="#/tournament/${y.id}" aria-label="${esc(y.name)}">${esc(y.season)}</a></td><td>${y.champ ? `<b>${L.teamPage(y.champ_team, y.champ)}</b>` : '<span class="dim">Not recorded</span>'}</td><td class="hide-s">${r.id ? L.teamPage(r.id, r.name) : '<span class="dim">–</span>'}</td><td class="n num dim">${y.n_teams ? fmt(y.n_teams) : "–"}</td></tr>`;
+    return `<tr><td class="main num"><a href="#/tournament/${y.id}" aria-label="${esc(y.name)}">${esc(y.season)}</a>${y.part ? ` <small class="dim">${esc(noSplit(y.part))}</small>` : ""}</td><td>${y.champ ? `<b>${L.teamPage(y.champ_team, y.champ)}</b>` : '<span class="dim">Not recorded</span>'}</td><td class="hide-s">${r.id ? L.teamPage(r.id, r.name) : '<span class="dim">–</span>'}</td><td class="n num dim">${y.n_teams ? fmt(y.n_teams) : "–"}</td></tr>`;
   }).join("");
   const recs = clubRecords(years), max = Math.max(...recs.map((r) => r.top3), 1), cell = (n) => `<td class="n num${n ? "" : " dim"}">${n || "–"}</td>`;
   const bar = (r) => (r.top3 ? `<span class="mbar" style="width:${(r.top3 / max) * 100}%" aria-hidden="true">${[["g", r.wins], ["s", r.finals - r.wins], ["b", r.top3 - r.finals]].map(([c, n]) => (n > 0 ? `<i class="${c}" style="flex:${n}"></i>` : "")).join("")}</span>` : "");

@@ -251,6 +251,28 @@ test("an event page lists every winner and never promotes a lower division", asy
   assert.deepEqual(page.problems, []);
 });
 
+test("events are linked by series id, with every event of a season listed", async (t) => {
+  if (!(await openData("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'series'")).n) return t.skip("this data file has no series ids");
+  const page = await open(main.url);
+  // a series with two events of one division in one season lists both
+  const two = await openData("SELECT series_id id, season, COUNT(*) n FROM tournaments WHERE tier IS NULL AND name LIKE '%, Jan)%' GROUP BY 1, 2 LIMIT 1");
+  const all = (await openData(`SELECT COUNT(*) n FROM tournaments WHERE tier IS NULL AND series_id = '${two.id}' AND season = '${two.season}'`)).n;
+  await go(page, `#/series/${two.id}`);
+  assert.equal(await page.locator("#app .winners tbody tr", { hasText: two.season }).count(), all);
+  assert.ok(await page.locator("#app .winners tbody tr", { hasText: "Jan" }).count() > 0, "events in one season are told apart");
+  // the name can say anything: the id decides
+  const odd = await openData("SELECT id, series_id sid FROM tournaments WHERE name LIKE 'UKU Open Nationals%' LIMIT 1");
+  if (odd.id) {
+    await go(page, `#/tournament/${odd.id}`);
+    assert.equal(await page.locator("#app .past-all").getAttribute("href"), `#/series/${odd.sid}`);
+  }
+  // an address made from the old name-based slug leads to the series the tournament is in now
+  await go(page, "#/series/club-mixed-indoor-qualifier-cranford-jan");
+  await page.waitForFunction(() => location.hash === "#/series/club-mixed-indoor-qualifier-cranford");
+  await page.waitForSelector("#app .winners");
+  assert.deepEqual(page.problems, []);
+});
+
 test("filter chips are one choice at a time", async () => {
   const page = await open(main.url);
   await go(page, "#/tournaments?gender=open");

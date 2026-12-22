@@ -1,7 +1,7 @@
 import { tableToggle } from "../charts";
 import { L, app, bareName, cap, divClass, esc, gKey, gd, head, join2, jumpNav, label, metaList, noSplit, notFound, one, ordinal, place, plural, q, sect } from "../core";
 import { tournaments } from "./home";
-import { DIVISION_WORD, allSeries, series, seriesHref, seriesKey, seriesSlug, winnersByYear, winnersRoll } from "./series";
+import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, winnersRoll } from "./series";
 import { club, team } from "./clubs";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
 /* The gender / age group shared by more than half the teams; only teams that differ carry their own tag. */
@@ -17,11 +17,10 @@ function sharedTags(teams, gk, ak) {
 
 /* The same event in other seasons, with each winner in this event's division tier, and the other divisions of this event in the same season. */
 function relatedEvents(t) {
-  const s = allSeries().get(seriesSlug(t));
+  const s = seriesOf(t.id);
   if (!s) return { series: null, years: [], siblings: [] };
-  const years = winnersByYear(s, t.tier || null).map((y) => (y.season === t.season ? s.events.find((e) => e.id === t.id) || y : y));
-  const family = (x) => seriesKey(x).replace(DIVISION_WORD, "");
-  const siblings = [...allSeries().values()].flatMap((x) => x.events).filter((x) => x.season === t.season && x.id !== t.id && x.category === t.category && x.pitch_type === t.pitch_type && family(x) === family(t));
+  const years = winnersByYear(s, t.tier || null), family = (x) => x.key.replace(DIVISION_WORD, "");
+  const siblings = [...allSeries().values()].filter((x) => family(x) === family(s)).flatMap((x) => x.events).filter((x) => x.season === t.season && x.id !== t.id && x.category === t.category && x.pitch_type === t.pitch_type);
   return { series: s, years, siblings: siblings.sort((x, y) => x.name.localeCompare(y.name)) };
 }
 /* The last few winners, straight under the header: the earlier years, or the ones that followed for a first edition. */

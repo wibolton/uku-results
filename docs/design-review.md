@@ -59,6 +59,7 @@ wide that rows are hard to follow. On phones the content fits, but the pages are
   finishes and seasons entered, lower divisions, and the
   same event for other divisions and regions. Reached from search, from the Tournaments page ("By event / By season"; By event is where the menu leads, and one-off events are under By season) and from each
   tournament. A lower division's winner never stands in for a missing top division: say "Not recorded".
+  Years are linked by the data's series id, not by name. If an event ran more than once in a season, list each one with its month or pool.
 - **Season.** Season timeline to move between years; tournaments and winners first, medals beside them, club table below.
 - **Clubs.** Default to titles, correct the count, reveal in steps, keep every sort and filter.
 - **Club / team.** All-time honours in the header, filtered record beneath, place first in the history list.
