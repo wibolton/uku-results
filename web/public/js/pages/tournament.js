@@ -1,5 +1,17 @@
 "use strict";
 /* Page: single tournament (pools, brackets, standings, games) and bracket interactions. */
+/* A gender / age group shared by more than half the teams is shown once above the table; only teams that differ keep their own label. */
+function sharedTags(teams, gk, ak) {
+  const majority = (key) => {
+    const counts = {};
+    teams.forEach((t) => { if (t[key]) counts[t[key]] = (counts[t[key]] || 0) + 1; });
+    const [v, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
+    return v && n > teams.length / 2 ? v : null;
+  };
+  const g = majority(gk), a = majority(ak);
+  const html = sect(g, a).trim() ? `<p class="shared-tag">${sect(g, a).trim()}</p>` : "";
+  return { g, a, html };
+}
 
 /* One game as a two-row box (home above away), winner in bold. Team rows link to the team and carry data-team for hover tracing. */
 function bkBox(g, x, yy, BW, BH, tag, cls = "") {
@@ -131,15 +143,15 @@ function tournament({ parts }) {
   const byStage = {};
   for (const g of games) (byStage[g.stage || "other"] ||= []).push(g);
   const champ = standings.find((s) => s.rank === 1);
-  /* A gender / age group shared by more than half the teams is shown once above the standings; only teams that differ keep their own label. */
-  const majority = (key) => {
-    const counts = {};
-    standings.forEach((st) => { if (st[key]) counts[st[key]] = (counts[st[key]] || 0) + 1; });
-    const [v, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
-    return v && n > standings.length / 2 ? v : null;
-  };
-  const sharedG = majority("tg"), sharedA = majority("ta");
-  const sharedTagHtml = sect(sharedG, sharedA).trim() ? `<p class="shared-tag">${sect(sharedG, sharedA).trim()}</p>` : "";
+  /* The tag is shared across the whole tournament (every team in the standings or games), not per pool. */
+  const seen = new Map();
+  standings.forEach((s) => seen.set(s.team_id, { gender: s.tg, age: s.ta }));
+  games.forEach((g) => {
+    if (g.home_team_id && !seen.has(g.home_team_id)) seen.set(g.home_team_id, { gender: g.hg, age: g.ha });
+    if (g.away_team_id && !seen.has(g.away_team_id)) seen.set(g.away_team_id, { gender: g.ag, age: g.aa });
+  });
+  const shared = sharedTags([...seen.values()], "gender", "age");
+  const sharedG = shared.g, sharedA = shared.a;
   const meta = join([t.season ? L.season(t.season) : "", esc(join2([label(t.category), label(t.gender), nonSenior(t.age_category), t.tier, label(t.pitch_type), t.tournament_type])),
     esc(join2([t.region, t.location])), t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Source ↗</a>` : ""]);
   /* Knockout games decided for 1st or 3rd place, read from the final standings (a pool game between the same two teams is not tagged). */
@@ -209,7 +221,7 @@ function tournament({ parts }) {
       }
       const order = Object.values(rec).sort((a, b) => b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || (a.name || "").localeCompare(b.name || ""));
       const played = pg.filter((g) => g.home_score != null && g.away_score != null).length;
-      const table = `<table class="pool-t"><thead><tr><th>#</th><th>Team</th><th class="n">W–D–L</th><th class="n">PF–PA</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.teamPage(r.id, r.name, r.gender, r.age)}</td><td class="n num">${r.w}–${r.d}–${r.l}</td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
+      const table = `<table class="pool-t"><thead><tr><th>#</th><th>Team</th><th class="n">W–D–L</th><th class="n">PF–PA</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.teamPage(r.id, r.name, r.gender !== sharedG ? r.gender : null, r.age !== sharedA ? r.age : null)}</td><td class="n num">${r.w}–${r.d}–${r.l}</td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
       return `<div class="pool"><h3>Pool ${esc(p)} <small>${order.length} teams · ${played} of ${pg.length} games played</small></h3>${table}${crossTable(pg)}${tableToggle(plain(pg), "Show games")}</div>`;
     }).join("");
     return `<section class="sec"><h2>Pools <small>ranked by wins, then goal difference</small></h2><div class="pools">${cards}</div>${other.length ? plain(other) : ""}</section>`;
@@ -240,7 +252,8 @@ function tournament({ parts }) {
   app.innerHTML = head(join2([label(t.category), label(t.gender)]) || "Tournament", esc(t.name), meta,
       champ ? `<div class="champ"><b>Champion</b>${L.team(champ.club_id, champ.name, champ.tg, champ.ta)}</div>` : "")
     + podium
-    + (standings.length ? `<section class="sec"><h2>Final standings</h2>${sharedTagHtml}<table><thead><tr><th>#</th><th>Team</th>${standings.some((s) => s.g) ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
+    + shared.html
+    + (standings.length ? `<section class="sec"><h2>Final standings</h2><table><thead><tr><th>#</th><th>Team</th>${standings.some((s) => s.g) ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
         ${standings.map((s) => `<tr><td class="rk"><span class="${s.rank <= 3 ? "p" + s.rank : ""}">${s.rank}</span></td><td class="team">${L.teamPage(s.team_id, s.name, s.tg !== sharedG ? s.tg : null, s.ta !== sharedA ? s.ta : null)}</td>
           ${standings.some((x) => x.g) ? `<td class="n num">${s.g ? `${s.w || 0}–${s.l || 0}` : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table></section>` : "")
     + (games.length ? Object.entries(byStage).map(([stage, gs]) => {
