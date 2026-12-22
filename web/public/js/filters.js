@@ -57,9 +57,9 @@ function ctypeSelect(query) {
 }
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
-function filterBar(query, { search = false, only, within } = {}) {
-  let active = 0;
-  const fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
+function filterBar(query, { search = false, only, within, extra = "", extraActive = false } = {}) {
+  let active = extraActive ? 1 : 0;
+  let fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
     let vals = k === "div"
       ? DIVISIONS.filter((d) => q(`SELECT 1 FROM tournaments t WHERE ${d[2]}${within ? " AND " + within.sql : ""} LIMIT 1`, within ? within.params : []).length).map((d) => d[0])
       : q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
@@ -78,14 +78,15 @@ function filterBar(query, { search = false, only, within } = {}) {
   }).join("");
   const s = search ? `<div><label>Search</label><input type="search" data-k="q" placeholder="Name…" value="${esc(query.q || "")}"></div>` : "";
   const here = "#/" + parseHash().parts.map(encodeURIComponent).join("/");
+  fields += extra;
   const clear = Object.keys(query).some((k) => !only || only.includes(k)) ? `<a class="clear" href="${here}?clear=1">Clear filters</a>` : "";
   if (!fields) return `<div class="filters">${s}${clear}</div>`;
   // On phones the filters fold behind a button (CSS shows them all on wider screens); the open state survives page re-renders.
   return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active ? ` <b>${active}</b>` : ""}</button><div class="filter-fields">${fields}${clear}</div></div>`;
 }
-/* Every table with many rows gets a "Filter rows…" box that hides rows not containing the text. */
+/* Long tables get a "Filter rows…" box that hides rows not containing the text, except on pages that already have a filter bar. */
 function addRowFilters() {
-  if (app.querySelector('.filters [data-k="q"]')) return;  // the page already has its own search box
+  if (app.querySelector(".filters")) return;  // the page already has a filter bar (and maybe its own search box)
   app.querySelectorAll("table").forEach((tb) => {
     const rows = [...tb.tBodies[0]?.rows || []];
     if (rows.length < 8 || tb.classList.contains("xtab") || tb.closest(".tabs") || tb.previousElementSibling?.classList.contains("rowfilter")) return;

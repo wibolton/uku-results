@@ -49,7 +49,7 @@ function stats({ query }) {
         rivals.map((r) => `<tr><td class="team">${L.club(r.id1, r.n1)}</td><td class="n num">${r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="team">${L.club(r.id2, r.n2)}</td><td class="n num dim">${r.g}</td></tr>`).join("")) },
   ];
 
-  app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">Use the filters to slice everything below.</p></div>${filterBar(query)}<div class="filters" style="margin-top:-6px">${ctypeSelect(query)}</div>
+  app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">Use the filters to slice everything below.</p></div>${filterBar(query, { extra: ctypeSelect(query), extraActive: !!query.ctype })}
     ${tabbed("Club leaderboards", clubPanels)}`;
   app.querySelectorAll(".tabs").forEach((sec) => sec.querySelector(".seg").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-tab]"); if (!btn) return;
