@@ -24,7 +24,7 @@ jobs:
       - uses: actions/configure-pages@v5
       # Stamp the asset URLs with this commit so browsers never keep serving an old app.js/style.css after a deploy.
       - name: Cache-bust assets
-        run: sed -i -E "s/(style\.css|charts\.js|app\.js)\?v=[0-9A-Za-z]+/\1?v=${GITHUB_SHA::10}/g" web/public/index.html
+        run: find web/public -name '*.html' -print0 | xargs -0 sed -i -E "s/(\.(css|js))\?v=[0-9A-Za-z]+/\1?v=${GITHUB_SHA::10}/g"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/public
