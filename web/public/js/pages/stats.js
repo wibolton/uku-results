@@ -31,7 +31,7 @@ function stats({ query }) {
   const c1 = ctypeSql(query, "c1"), c2 = ctypeSql(query, "c2");
   const rivalWhere = `${f.where ? f.where + " AND" : "WHERE"} ${c1.sql ? c1.sql + " AND " + c2.sql + " AND " : ""}`;
   const rivals = byTeam
-    ? q(`SELECT tm1.id id1, tm1.name n1, tm1.gender g1, tm1.age_category a1, tm2.id id2, tm2.name n2, tm2.gender g2, tm2.age_category a2, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf = r.pa) d, SUM(r.pf < r.pa) l
+    ? q(`SELECT tm1.id id1, tm1.name n1, tm1.gender g1, tm1.age_category a1, tm2.id id2, tm2.name n2, tm2.gender g2, tm2.age_category a2, c1.club_type t1, c2.club_type t2, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf = r.pa) d, SUM(r.pf < r.pa) l
         FROM results r ${joinT("r")} JOIN teams tm1 ON tm1.id = r.team_id JOIN teams tm2 ON tm2.id = r.opp_id
         JOIN clubs c1 ON c1.id = tm1.club_id JOIN clubs c2 ON c2.id = tm2.club_id
         ${rivalWhere} r.team_id < r.opp_id AND tm1.club_id != tm2.club_id
@@ -73,6 +73,12 @@ function stats({ query }) {
   // Rivalry: two teams stacked, with the record and games on the right.
   // Rivalry row: the two teams on one title line (a shared gender / age tag at the end), then a footer with a win / draw / loss bar,
   // the record and games, and the Vs button. `extra` is an optional expandable part under the row.
+  // Team tag: gender, club type (Club / Uni / National; junior shows its age group) and age group, joined with dots.
+  const typeWord = { club: "Club", university: "Uni", national: "National" };
+  const tagOf = (g, a, ct) => {
+    const t = [g ? (g === "open" ? "Open" : cap(g)) : "", typeWord[ct] || "", a && a !== "senior" ? (a === a.toUpperCase() ? a : cap(a)) : ""].filter(Boolean).join(" · ");
+    return t ? ` <span class="sect">${esc(t)}</span>` : "";
+  };
   const rivRow = (a, b, r, { tag = "", link = "", extra = "" } = {}) => {
     const seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
     const rec = r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`;
@@ -102,12 +108,12 @@ function stats({ query }) {
       body: rivals.length
         ? more(rivals, `<div class="riv-list">${rivals.map((r) => {
           if (byTeam) {
-            const same = r.g1 === r.g2 && r.a1 === r.a2;
-            const tag = same ? sect(r.g1, r.a1) : "";
+            const same = r.g1 === r.g2 && r.a1 === r.a2 && r.t1 === r.t2;
+            const tag = same ? tagOf(r.g1, r.a1, r.t1) : "";
             const link = `<a class="h2h-link" href="#/h2h/${r.id1}/${r.id2}" aria-label="View head to head: ${esc(r.n1)} v ${esc(r.n2)}">Vs</a>`;
             return same
-              ? rivRow(L.teamPage(r.id1, r.n1, null, null), L.teamPage(r.id2, r.n2, null, null), r, { tag, link })
-              : rivRow(L.teamPage(r.id1, r.n1, r.g1, r.a1), L.teamPage(r.id2, r.n2, r.g2, r.a2), r, { link });
+              ? rivRow(`<a href="#/team/${r.id1}">${esc(r.n1)}</a>`, `<a href="#/team/${r.id2}">${esc(r.n2)}</a>`, r, { tag, link })
+              : rivRow(`<a href="#/team/${r.id1}">${esc(r.n1)}</a>${tagOf(r.g1, r.a1, r.t1)}`, `<a href="#/team/${r.id2}">${esc(r.n2)}</a>${tagOf(r.g2, r.a2, r.t2)}`, r, { link });
           }
           const ps = pairsByClub[`${r.id1}|${r.id2}`] || [];
           const max = Math.max(...ps.map((p) => p.g), 1);
