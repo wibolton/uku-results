@@ -353,7 +353,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .collapsible tr[hidden] { display: none; }
 
 /* two-ended season slider (stats filters) */
-.season-slider { min-width: 320px; }
+.season-slider { flex-basis: 100%; order: -1; }
+.season-slider .season-pick { max-width: 560px; }
 .season-range { position: relative; height: 24px; flex: 1 1 90px; min-width: 90px; }
 .season-range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: var(--rule); }
 .season-range .fill { position: absolute; top: 50%; height: 4px; margin-top: -2px; left: var(--a, 0%); right: calc(100% - var(--b, 100%)); background: var(--navy); }
