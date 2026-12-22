@@ -63,7 +63,7 @@ function club({ parts, query }) {
       WHERE tm.club_id = ? AND o.club_id != tm.club_id ${cond} GROUP BY tm.id, o.id ORDER BY g DESC`, [id, ...fp]);
   const vsSec = pairs.length && opps.length ? `<section class="sec"><h2>Head to head by team</h2>${opps.map((o) => {
       const ps = pairs.filter((p) => p.ocid === o.id);
-      return ps.length ? `<h3 class="mini">${L.club(o.id, o.name)}</h3><ul class="vs-list">${ps.map((p) => `<li><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></li>`).join("")}</ul>` : "";
+      return ps.length ? `<details class="vs-group"><summary>${esc(o.name)} <span class="dim">${ps.length} ${ps.length === 1 ? "pairing" : "pairings"}</span></summary><ul class="vs-list">${ps.map((p) => `<li><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></li>`).join("")}</ul></details>` : "";
     }).join("")}</section>` : "";
   const bySeason = seasonRows("tm.club_id", id, cond, fp, false);
   const strip = `<div class="strip">
