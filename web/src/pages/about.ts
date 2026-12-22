@@ -1,7 +1,11 @@
+import { columnChart, tableToggle } from "../charts";
+import { L, REPORT_URL, allSeasons, app, figures, fmt, one, plural, q, seasonSpan, shortSeason } from "../core";
 import { filterSql } from "../filters";
-import { L, REPORT_URL, app, fmt, one, q, seasonSpan, shortSeason } from "../core";
-import { CC, dualSeriesChart, legendHtml, tableToggle } from "../charts";
-"use strict";
+import { slotWidth } from "../shared";
+import { tournaments } from "./home";
+import { tournament } from "./tournament";
+import { seasons } from "./seasons";
+import { club, clubs, team } from "./clubs";
 /* Page: about (and the data-coverage block). */
 
 /* Games and events recorded per season (a data-coverage view, shown on About rather than the home page). */
@@ -10,14 +14,12 @@ function coverageBlock(query) {
   const cf = filterSql(allSeasonsQuery);
   const cov = Object.fromEntries(q(`SELECT t.season, COUNT(DISTINCT t.id) n, COUNT(g.id) games FROM tournaments t LEFT JOIN games g ON g.tournament_id = t.id ${cf.where ? cf.where + " AND" : "WHERE"} t.season IS NOT NULL GROUP BY t.season`, cf.params).map((r) => [r.season, r]));
   if (!Object.keys(cov).length) return "";
-  const covItems = seasonSpan(Object.keys(cov)).map((s) => {
-    const r = cov[s];
-    return { label: s, short: shortSeason(s), value: r && r.games ? r.games : null,
-      tip: [s, r ? (r.games ? `${fmt(r.games)} games` : "No game scores recorded") : "No tournaments found", r ? `${r.n} tournament${r.n === 1 ? "" : "s"}` : ""] };
-  });
-  return `<div class="sec"><h2>Coverage by season <small>games and events recorded</small></h2>
-      ${legendHtml([["Games recorded (left axis)", "#c9c3b0"], ["Events (right axis)", CC.navy]])}${dualSeriesChart(covItems.map((i) => ({ short: i.short, label: i.label, a: i.value, b: cov[i.label]?.n ?? null, tip: [i.label, i.value ? `${fmt(i.value)} games` : "No game scores recorded", cov[i.label] ? `${cov[i.label].n} event${cov[i.label].n === 1 ? "" : "s"}` : "No events found"] })), { sw: 34, h: 130, aria: "Games and events recorded per season" })}
-      <p class="note">${covItems.find((i) => i.value) ? `Game scores could not be found for seasons before ${covItems.find((i) => i.value).label}, so those show events only. ` : ""}Gaps are seasons where no game scores were found, so older seasons are patchier than recent ones.</p>${tableToggle(`<table><thead><tr><th>Season</th><th class="n">Tournaments</th><th class="n">Games</th></tr></thead><tbody>${[...covItems].reverse().map((i) => { const r = cov[i.label]; return `<tr><td>${L.season(i.label)}</td><td class="n num">${r ? r.n : "–"}</td><td class="n num">${r?.games ? fmt(r.games) : "–"}</td></tr>`; }).join("")}</tbody></table>`)}</div>`;
+  const span = seasonSpan(Object.keys(cov)), sw = slotWidth(span.length);
+  const chart = (key, word, aria) => columnChart(span.map((s) => { const r = cov[s], v = r && r[key]; return { label: s, short: shortSeason(s), value: v || null, tip: [s, v ? plural(v, word) : `No ${word === "game" ? "game scores" : "tournaments"} found`] }; }), { sw, h: 110, aria });
+  const first = span.find((s) => cov[s]?.games);
+  return `<section class="sec"><h2>Coverage by season</h2>
+      <h3>Tournaments</h3>${chart("n", "tournament", "Tournaments recorded per season")}<h3>Games with scores</h3>${chart("games", "game", "Games recorded per season")}
+      <p class="note">${first ? `Game scores could not be found for seasons before ${first}, so those have final standings only.` : ""}</p>${tableToggle(`<table><thead><tr><th>Season</th><th class="n">Tournaments</th><th class="n">Games</th></tr></thead><tbody>${[...span].reverse().map((s) => { const r = cov[s]; return `<tr><td>${L.season(s)}</td><td class="n num">${r ? r.n : "–"}</td><td class="n num">${r?.games ? fmt(r.games) : "–"}</td></tr>`; }).join("")}</tbody></table>`)}</section>`;
 }
 
 export function about() {
@@ -26,11 +28,10 @@ export function about() {
       (SELECT COUNT(*) FROM tournaments WHERE COALESCE(n_games, 0) = 0 AND id IN (SELECT tournament_id FROM standings)) so,
       (SELECT COUNT(*) FROM games) g,
       (SELECT COUNT(*) FROM clubs WHERE id IN (SELECT club_id FROM teams)) c,
-      (SELECT COUNT(*) FROM teams) tm,
-      (SELECT MIN(year) FROM tournaments) y0, (SELECT MAX(year) FROM tournaments WHERE n_games > 0) y1`);
+      (SELECT COUNT(*) FROM teams) tm`);
   app.innerHTML = `<div class="pagehead"><h1>About this site</h1><p class="sub">An unofficial archive of UK Ultimate tournament results.</p></div>
-    <div class="sec about-grid"><div class="about">
-      <p>This site is an attempt to bring together every UK Ultimate tournament result we could find in one place: <b>${fmt(n.t)} tournaments</b>, <b>${fmt(n.g)} games</b>, <b>${fmt(n.c)} clubs</b> and <b>${fmt(n.tm)} teams</b>, from ${n.y0} to ${n.y1}.</p>
+    <div class="split wide-main about-grid"><div class="about">
+      <p>This site is an attempt to bring together every UK Ultimate tournament result we could find in one place: <b>${fmt(n.t)} tournaments</b>, <b>${fmt(n.g)} games</b>, <b>${fmt(n.c)} clubs</b> and <b>${fmt(n.tm)} teams</b>, from the ${allSeasons()[0]} season to ${allSeasons().at(-1)}.</p>
       <h2>Where it comes from</h2>
       <p>All of it comes from the tournament spreadsheets published by UK Ultimate over the years. Each event was recorded on its own sheet, so layouts vary from one to the next, team names were entered by hand, and some older material is incomplete or no longer available. We've brought it all into one consistent format, and what you see is our best effort, not a perfect record.</p>
       <h2>What we did to it</h2>
@@ -50,13 +51,8 @@ export function about() {
       </ul>
     </div>
     <aside class="about-side">
-      <h2>The archive</h2>
-      <div class="about-figs">
-        <div><b>${fmt(n.t)}</b><span>Tournaments</span></div><div><b>${fmt(n.g)}</b><span>Games</span></div>
-        <div><b>${fmt(n.c)}</b><span>Clubs</span></div><div><b>${fmt(n.tm)}</b><span>Teams</span></div>
-        <div class="wide"><b>${n.y0}–${n.y1}</b><span>Years covered</span></div>
-      </div>
-      <div class="about-cta"><b>Spotted something wrong?</b><span>Corrections are welcome.</span><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Raise an issue on GitHub →</a></div>
+      ${figures([[fmt(n.t), "Tournaments"], [fmt(n.g), "Games"], [fmt(n.c), "Clubs"], [fmt(n.tm), "Teams"]])}
+      <div class="about-cta"><b>Spotted something wrong?</b><span>Corrections are welcome.</span><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Raise an issue on GitHub</a></div>
     </aside></div>
     ${coverageBlock({})}`;
 }

@@ -1,20 +1,38 @@
-import { ENTRIES, L, SECTION_COLOURS, esc, fmt, gd, join2, label, medalLegend, nonSenior, one, ordinal, parseHash, pct, q, seasonSpan, shortSeason } from "./core";
+import { genderColour, placementChart, winLineChart } from "./charts";
+import { ENTRIES, L, SECTION_COLOURS, allSeasons, app, divClass, esc, figures, fmt, gKey, gd, join2, label, noMatches, nonSenior, one, ordinal, parseHash, pct, place, plural, q, recordBar, recordText, seasonSpan, sect, shortSeason } from "./core";
 import { filterSql } from "./filters";
-import { CC, genderColour, legendHtml, placementChart, segmentRows, tableToggle, winLineChart } from "./charts";
-"use strict";
+import { tournaments } from "./pages/home";
+import { tournament } from "./pages/tournament";
+import { seasons } from "./pages/seasons";
+import { club, clubs } from "./pages/clubs";
+import { h2h } from "./pages/h2h";
 /* Shared building blocks used by several pages: tournament table, titles, records, season tables. */
 
+/* ---------- long tables ---------- */
+/* Show only the first `first` rows (by CSS, so sorting keeps working) with a button to expand. A row-filter search expands it too.
+   `first` must have a matching .c<n> rule in style.css. */
+export const collapse = (html, n, first = 10) => (n > first
+  ? `<div class="collapsible c${first}">${html}<button type="button" class="more-toggle" aria-expanded="false" data-all="${n}">Show all ${fmt(n)}</button></div>` : html);
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest?.<HTMLElement>(".more-toggle[data-all]"); if (!b) return;
+  const w = b.closest(".collapsible")!, open = w.classList.toggle("open");
+  b.setAttribute("aria-expanded", String(open));
+  b.textContent = open ? "Show fewer" : `Show all ${fmt(b.dataset.all)}`;
+  if (!open) w.scrollIntoView({ block: "nearest" });
+});
+
 /* ---------- tournament table ---------- */
-/* Show only the first N table rows (by CSS, so sorting keeps working) with a button to expand. A row-filter search expands it too. */
-const COLLAPSE_N = 5;
-export const collapseOpen = (n) => (n > COLLAPSE_N ? '<div class="collapsible">' : "<div>");
-export const collapseClose = (n) => (n > COLLAPSE_N ? `<button type="button" class="more-toggle" aria-expanded="false" onclick="const w=this.closest('.collapsible');const o=w.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Show fewer':'Show all ${n}'">Show all ${n}</button></div>` : "</div>");
-export function tournamentTable(rows, { showSeason = true, collapseAfter = null }: { showSeason?: boolean; collapseAfter?: number | null } = {}) {
-  if (!rows.length) return '<p class="empty">No tournaments match these filters.</p>';
-  return `<table class="tourn"><thead><tr><th>Tournament</th>${showSeason ? "<th>Season</th>" : ""}<th>Division</th><th>Champion</th><th class="n">Teams</th></tr></thead><tbody>
-    ${rows.map((r, i) => `<tr${collapseAfter != null && i >= collapseAfter ? ' class="more"' : ""}><td class="team t-name">${L.t(r.id, r.name)}</td>${showSeason ? `<td class="t-season">${L.season(r.season)}</td>` : ""}
-      <td class="tag t-div">${esc(join2([label(r.category), label(r.gender), nonSenior(r.age_category), r.tier, r.pitch_type]))}</td>
-      <td class="team t-champ">${r.champ ? L.team(r.champ_club, r.champ, r.champ_g, r.champ_a) : '<span class="dim">–</span>'}</td><td class="n num t-n">${r.n_teams ? fmt(r.n_teams) : '<span class="dim">–</span>'}</td></tr>`).join("")}
+/* The whole row opens the tournament. The name already gives division, gender and surface, so only its colour marker is added.
+   The champion's own tag shows only when it differs from the event's (e.g. an U20 side winning an U14 event). */
+export function tournamentTable(rows, { showSeason = true, title = "Tournament" } = {}) {
+  if (!rows.length) return noMatches("tournaments");
+  const champTag = (r) => (gKey(r.champ_g) !== gKey(r.gender) || nonSenior(r.champ_a) !== nonSenior(r.age_category) ? sect(gKey(r.champ_g) !== gKey(r.gender) ? r.champ_g : null, String(r.champ).includes(nonSenior(r.champ_a)) ? null : r.champ_a) : "");
+  return `<table class="tourn rows${title === "Tournament" ? "" : " named"}"><thead><tr><th>${title}</th>${showSeason ? '<th class="hide-s">Season</th>' : ""}<th class="hide-s">Champion</th><th class="n hide-s">Games</th><th class="n">Teams</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td class="main"><span class="mark ${divClass(r.gender)}">${L.t(r.id, r.name, r.season)}</span>
+      <span class="t-sub only-s">${showSeason ? `${esc(r.season)}${r.champ ? " · " : ""}` : ""}${r.champ ? `Won by <b>${esc(r.champ)}</b>` : showSeason ? "" : "No winner recorded"}</span></td>
+      ${showSeason ? `<td class="hide-s">${L.season(r.season)}</td>` : ""}
+      <td class="hide-s">${r.champ ? L.club(r.champ_club, r.champ) + champTag(r) : '<span class="dim">–</span>'}</td>
+      <td class="n num dim hide-s">${r.n_games ? fmt(r.n_games) : '<span title="Final standings only">–</span>'}</td><td class="n num">${r.n_teams ? fmt(r.n_teams) : '<span class="dim">–</span>'}</td></tr>`).join("")}
     </tbody></table>`;
 }
 export const TCOLS = `t.id, t.name, t.season, t.category, t.gender, t.age_category, t.pitch_type, t.tier, t.n_games,
@@ -25,7 +43,7 @@ export const TCOLS = `t.id, t.name, t.season, t.category, t.gender, t.age_catego
 export const SCOPE = ["div", "gender", "pitch"];
 export function qhref2(changes) {
   const { parts, query } = parseHash();
-  for (const [k, v] of Object.entries(changes as Record<string, string>)) { if (v) query[k] = v; else delete query[k]; }
+  for (const [k, v] of Object.entries(changes)) { if (v) query[k] = v; else delete query[k]; }
   const qs = new URLSearchParams(query).toString();
   return "#/" + parts.map(encodeURIComponent).join("/") + (qs ? "?" + qs : "");
 }
@@ -36,31 +54,34 @@ function qhref(key, value) {
   return "#/" + parts.map(encodeURIComponent).join("/") + (qs ? "?" + qs : "");
 }
 
-/* Most titles, scoped by the page's filters (category / gender / age group / surface). */
-function titlesTable(query, extraWhere: any[] = [], extraParams: any[] = [], limit = 10) {
-  const f = filterSql(query, extraWhere);
-  const rows = q(`SELECT c.id, c.name, SUM(s.rank = 1) gold, SUM(s.rank <= 3) podium, COUNT(*) apps
-      FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id JOIN clubs c ON c.id = tm.club_id ${f.where}
-      GROUP BY c.id HAVING gold > 0 ORDER BY gold DESC, podium DESC, apps DESC LIMIT ${limit}`, [...extraParams, ...f.params]);
-  if (!rows.length) return '<p class="empty">No titles recorded for these filters.</p>';
-  return `<table><thead><tr><th>Club</th><th class="n">1st</th><th class="n">Top 3</th><th class="n">Entries</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td class="team">${L.club(r.id, r.name)}</td><td class="n num">${r.gold}</td><td class="n num">${r.podium}</td><td class="n num dim">${r.apps}</td></tr>`).join("")}</tbody></table>`;
+/* Every season as a bar (height = tournaments recorded, bright part = those with game scores), linking to its season page.
+   The archive's main way of moving through time: on the home page and at the top of each season. */
+export function yearStrip(current: string | null = null, qs = "") {
+  const by = Object.fromEntries(q("SELECT season, COUNT(*) n, SUM(n_games > 0) g FROM tournaments WHERE season IS NOT NULL GROUP BY season").map((r) => [r.season, r])) as Record<string, any>;
+  const all = allSeasons(), first = parseInt(all[0], 10), last = parseInt(all[all.length - 1], 10);
+  const max = Math.max(...Object.values(by).map((r) => r.n));
+  const slots = Array.from({ length: last - first + 1 }, (_, i) => `${first + i}-${String(first + i + 1).slice(2)}`);
+  return `<nav class="years" aria-label="Seasons"><ol>${slots.map((s) => {
+    const r = by[s], lab = `<span>${shortSeason(s)}</span>`;
+    if (!r) return `<li class="none" title="${s}: nothing recorded"><div class="yb"></div>${lab}</li>`;
+    return `<li><a href="#/season/${s}${qs}"${s === current ? ' class="on" aria-current="page"' : ""} aria-label="${s}, ${plural(r.n, "tournament")}" title="${s}: ${plural(r.n, "tournament")}, ${r.g} with game scores"><div class="yb"><i style="height:${Math.max(4, (r.n / max) * 100)}%"><b style="height:${(r.g / r.n) * 100}%"></b></i></div>${lab}</a></li>`;
+  }).join("")}</ol></nav><p class="years-key"><i></i>Tournaments with game scores<i class="so"></i>Final standings only</p>`;
+}
+/* The strip scrolls sideways on narrow screens: bring the current season (or the latest) into view. */
+export function showCurrentYear() {
+  app.querySelectorAll<HTMLElement>(".years").forEach((n) => { const on = n.querySelector<HTMLElement>(".on"); n.scrollLeft = on ? on.offsetLeft - n.clientWidth / 2 + on.offsetWidth / 2 : n.scrollWidth; });
 }
 
-/* Medal chart: stacked gold/silver/bronze bars for the clubs with most titles, with the plain table collapsed beneath. */
+/* Clubs with most first, second and third places, as a ranked list with a medal bar. */
 export function titlesBlock(query, extraWhere: any[] = [], extraParams: any[] = [], limit = 10) {
   const f = filterSql(query, extraWhere);
   const rows = q(`SELECT c.id, c.name, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze, COUNT(*) apps
       FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id JOIN clubs c ON c.id = tm.club_id ${f.where}
       GROUP BY c.id HAVING gold + silver + bronze > 0 ORDER BY gold DESC, silver DESC, bronze DESC, apps DESC LIMIT ${limit}`, [...extraParams, ...f.params]);
-  if (!rows.length) return titlesTable(query, extraWhere, extraParams, limit);
-  const chart = segmentRows(rows.map((r) => ({
-    label: L.club(r.id, r.name),
-    parts: [{ n: r.gold, colour: CC.gold }, { n: r.silver, colour: CC.silver }, { n: r.bronze, colour: CC.bronze }],
-    text: `${r.gold}–${r.silver}–${r.bronze}`,
-    tip: [r.name, `${r.gold} first, ${r.silver} second, ${r.bronze} third`, `${r.apps} entries`],
-  })), { tall: true });
-  return chart + medalLegend + tableToggle(titlesTable(query, extraWhere, extraParams, limit));
+  if (!rows.length) return noMatches("results");
+  const max = Math.max(...rows.map((r) => r.gold + r.silver + r.bronze));
+  return `<table class="rows medals-t"><thead><tr><th>Club</th><th class="n"><span class="place p1">1st</span></th><th class="n"><span class="place p2">2nd</span></th><th class="n"><span class="place p3">3rd</span></th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td class="main">${L.club(r.id, r.name)}<span class="mbar" style="width:${((r.gold + r.silver + r.bronze) / max) * 100}%" aria-hidden="true">${[["g", r.gold], ["s", r.silver], ["b", r.bronze]].map(([c, n]) => (n ? `<i class="${c}" style="flex:${n}"></i>` : "")).join("")}</span></td>${[r.gold, r.silver, r.bronze].map((n, i) => `<td class="n num${i || !n ? " dim" : ""}">${n || "–"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
 /* Club table: win/loss record, win % and goal (point) difference. Sort by win % (default) or GD. */
@@ -75,6 +96,8 @@ export function seasonRows(whoSql, id, cond, fp, desc) {
       FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE ${whoSql} = ? AND t.season IS NOT NULL ${cond} GROUP BY t.season`, [id, ...fp]).map((m) => [m.season, m]));
   return rows.map((r) => ({ ...r, gold: medals[r.season]?.gold || 0, silver: medals[r.season]?.silver || 0, bronze: medals[r.season]?.bronze || 0 }));
 }
+/* Width of one season's slot, so a chart fills the page on wide screens and scrolls on narrow ones. */
+export const slotWidth = (n) => Math.max(34, Math.min(72, Math.floor((Math.min(app.clientWidth, 1280) - 130) / n)));
 /* Win % per season as columns, with first/second/third-place finishes as medal dots underneath. Expects oldest season first. */
 export function seasonTimeline(rowsAsc) {
   const by = Object.fromEntries(rowsAsc.map((r) => [r.season, r]));
@@ -86,12 +109,14 @@ export function seasonTimeline(rowsAsc) {
     return { label: s, short: shortSeason(s), medals, value: r.g ? (r.w / r.g) * 100 : null, events: r.events, faint: r.g > 0 && r.g < 5,
       tip: [s, r.g ? `${pct(r.w / r.g)} wins (${r.w}–${r.l})` : "No game scores recorded", r.g ? `${r.g} game${r.g === 1 ? "" : "s"}` : "", `${r.events} event${r.events === 1 ? "" : "s"} entered`, medalTxt] };
   });
-  return winLineChart(items, { sw: 34, h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals" })
-    + `<p class="note">Line: win % per season. Bars underneath: events entered. Gaps are seasons with no game scores.</p>`;
+  return winLineChart(items, { sw: slotWidth(items.length), h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals" })
+    + `<p class="note">Line: win % each season. Bars: events entered. Gaps are seasons with no game scores.</p>`;
 }
-export const seasonTable = (rows) => `<table class="season-tbl"><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">GD</th></tr></thead><tbody>
-  ${rows.map((x) => `<tr><td>${L.season(x.season)}</td>${med(x.gold, "medal g")}${med(x.silver, "medal s")}${med(x.bronze, "medal b")}<td class="n num dim">${x.g || "–"}</td><td class="n num">${x.g ? `${x.w}–${x.l}` : "–"}</td><td class="n num">${x.g ? `${pct(x.w / x.g)}<span class="wl"><i style="width:${(x.w / x.g) * 100}%"></i></span>` : "–"}</td><td class="n num">${x.g ? gd(x.gd) : "–"}</td></tr>`).join("")}</tbody></table>`;
-export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = [], { limit = 40, minGames = 5 } = {}) {
+export const seasonTable = (rows) => `<table><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n hide-s">GD</th></tr></thead><tbody>
+  ${rows.map((x) => `<tr><td>${L.season(x.season)}</td>${med(x.gold, "medal g")}${med(x.silver, "medal s")}${med(x.bronze, "medal b")}<td class="n num dim">${x.g || "–"}</td><td class="n num">${x.g ? `${x.w}–${x.l}` : "–"}</td><td class="n num">${x.g ? pct(x.w / x.g) : "–"}</td><td class="n num hide-s">${x.g ? gd(x.gd) : "–"}</td></tr>`).join("")}</tbody></table>`;
+/* A win % cell: thin bar, then the figure. The bar goes on phones. */
+export const winCell = (win) => `<td class="n num win-c"><span class="wl"><i style="width:${win * 100}%"></i></span>${pct(win)}</td>`;
+export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = [], { minGames = 5 } = {}) {
   const f = filterSql(query, extraWhere);
   const sort = query.sort === "gd" ? "gd" : query.sort === "medals" ? "medals" : "win";
   const order = { gd: "gd DESC, win DESC", medals: "gold DESC, silver DESC, bronze DESC, win DESC", win: "win DESC, gd DESC" }[sort];
@@ -102,14 +127,49 @@ export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = 
       LEFT JOIN (SELECT tm.club_id, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze
                  FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${f.where} GROUP BY tm.club_id) m ON m.club_id = c.id
       ${f.where} ${f.where ? "AND" : "WHERE"} r.opp_club_id != r.club_id
-      GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${order} LIMIT ${limit}`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
-  if (!rows.length) return `<p class="empty">No clubs with ${minGames}+ games for these filters.</p>`;
-  const th = (label, key, active?, title?) => `<th class="n${active ? " sorted" : ""}"><a href="${qhref("sort", key)}" title="${title || "Sort by " + label}">${label}${active ? " ▾" : ""}</a></th>`;
-  return `<table class="season-t"><thead><tr><th>#</th><th>Club</th>${th("Medals", "medals", sort === "medals", "Sort by gold, then silver, then bronze")}<th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th>${th("Win %", "", sort === "win")}<th class="n">PF–PA</th>${th("GD", "gd", sort === "gd")}<th class="n">GD/game</th></tr></thead><tbody>
-    ${rows.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.club(r.id, r.name)}</td><td class="n num dim">${r.gold + r.silver + r.bronze || "–"}</td>${med(r.gold, "medal g")}${med(r.silver, "medal s")}${med(r.bronze, "medal b")}<td class="n num dim">${r.g}</td><td class="n num">${r.w}–${r.l}</td>
-      <td class="n num">${pct(r.win)}<span class="wl"><i style="width:${r.win * 100}%"></i></span></td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.gd)}</td><td class="n num">${(r.gd / r.g > 0 ? "+" : "") + (r.gd / r.g).toFixed(1)}</td></tr>`).join("")}</tbody></table>
-    <p class="note" style="margin-top:8px">${minGames}+ games · medals = 1st/2nd/3rd place finishes, including events with standings only · intra-club games excluded · GD = points scored minus points conceded. Win % counts drawn games as not won, so it can be lower than W–L suggests.</p>`;
+      GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${order}`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
+  if (!rows.length) return `<p class="note">No clubs with ${minGames} or more recorded games here. Many older events survive only as final standings.</p>`;
+  const th = (text, key, cls = "", title = "") => { const on = sort === (key || "win"); return `<th class="n ${cls}${on ? " sorted" : ""}"${on ? ' aria-sort="descending"' : ""}><a href="${qhref("sort", key)}" title="${title || "Sort by " + text}">${text}</a></th>`; };
+  const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Club</th>${th("Win %", "", "", `Sort by Win %. Only clubs with ${minGames} or more recorded games are listed.`)}<th class="n">W–L</th>${th("GD", "gd", "", "Sort by goal difference")}<th class="n hide-m">GD / game</th><th class="n hide-m">Goals</th><th class="n hide-s">Games</th>${th("1st", "medals", "hide-s", "Sort by first, then second, then third places")}<th class="n hide-s">2nd</th><th class="n hide-s">3rd</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${L.club(r.id, r.name)}</td>${winCell(r.win)}<td class="n num">${r.w}–${r.l}</td><td class="n num">${gd(r.gd)}</td>
+      <td class="n num dim hide-m">${(r.gd > 0 ? "+" : r.gd < 0 ? "\u2212" : "") + Math.abs(r.gd / r.g).toFixed(1)}</td><td class="n num dim hide-m">${r.pf}–${r.pa}</td><td class="n num dim hide-s">${r.g}</td>${med(r.gold, "medal g").replace('class="', 'class="hide-s ')}${med(r.silver, "medal s").replace('class="', 'class="hide-s ')}${med(r.bronze, "medal b").replace('class="', 'class="hide-s ')}</tr>`).join("")}</tbody></table>`;
+  return collapse(table, rows.length, 15) + `<p class="note">${minGames}+ games. Games between two teams of the same club are left out. Medals include events with standings only. GD is goals scored minus goals conceded. Draws count as not won in win %.</p>`;
 }
+
+/* Tournament history for a club (teams: true adds the team) or a single team: place first, then the event. */
+export function historyTable(rows, { teams = false } = {}) {
+  if (!rows.length) return noMatches("results");
+  const name = (h) => esc(join2([h.team, nonSenior(h.ta)]));
+  return collapse(`<table class="rows"><thead><tr><th>Place</th><th>Tournament</th><th class="hide-s">Season</th>${teams ? '<th class="hide-s">Team</th>' : ""}<th class="n">W–L</th><th class="n hide-s">GD</th></tr></thead><tbody>
+    ${rows.map((h) => `<tr><td class="pl">${place(h.rank)}${h.rank && h.field >= h.rank ? `<small class="hide-m"> of ${h.field}</small>` : ""}</td><td class="main"><span class="mark ${divClass(h.tg)}">${L.t(h.id, h.name, h.season)}</span><span class="t-sub only-s">${esc(h.season)}${teams ? ` · ${name(h)}` : ""}</span></td>
+      <td class="hide-s">${L.season(h.season)}</td>${teams ? `<td class="hide-s">${L.teamPage(h.team_id, h.team)}${sect(null, h.ta)}</td>` : ""}<td class="n num">${h.g ? recordText(h) : '<span class="dim" title="No game scores recorded">–</span>'}</td><td class="n num hide-s">${h.g ? gd(h.gd) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table>`, rows.length, 10);
+}
+/* W–D–L, win %, goal difference and finishes for a club or team page, following the page's filters. */
+export const recordFigures = (total, titles) => figures([
+  [recordText({ w: total.w || 0, d: total.d, l: total.l }), total.d ? "Won, drawn, lost" : "Won, lost"], [total.g ? pct(total.w / total.g) : "–", "Win rate"],
+  [total.g ? gd(total.gd) : "–", "Goal difference"], [fmt(total.g), "Games"], [fmt(titles.gold || 0), "First places"], [fmt(titles.podium || 0), "Top-3 finishes"]], "strip");
+/* All-time first, second and third places, for the page header. */
+export const honours = (where, id) => {
+  const h = one(`SELECT SUM(s.rank = 1) g, SUM(s.rank = 2) s, SUM(s.rank = 3) b, MIN(t.season) y0, MAX(t.season) y1 FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE ${where} = ?`, [id]);
+  return h.g || h.s || h.b ? `<div class="honours"><div class="hon-row">${[["p1", "1st", h.g], ["p2", "2nd", h.s], ["p3", "3rd", h.b]].map(([c, t, n]) => `<div class="${n ? "" : "nil"}"><b>${n || 0}</b><span class="place ${c}">${t}</span></div>`).join("")}</div><small>All-time finishes</small></div>` : "";
+};
+export const activeYears = (where, id) => {
+  const y = one(`SELECT MIN(t.season) a, MAX(t.season) b FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id WHERE ${where} = ?`, [id]);
+  return y.a ? (y.a === y.b ? esc(y.a) : `${esc(y.a)} to ${esc(y.b)}`) : "";
+};
+
+/* One opponent or pairing: name, record bar scaled against the most-played (`max`), record, games, and an optional action or fold-out.
+   Used for a club's or team's opponents, team pairings inside a club rivalry, and the rivalries list. */
+export function duelRow({ label: lab, w, d, l, g, max, sides = false, rank = 0, action = "", extra = "" }: { label: string; w: number; d: number; l: number; g: number; max: number; sides?: boolean; rank?: number; action?: string; extra?: string }) {
+  const cls = rank ? "duel ranked" : "duel";
+  const body = `${rank ? `<span class="du-k">${fmt(rank)}</span>` : ""}<span class="du-n">${lab}</span><span class="du-b">${recordBar({ w, d, l }, { max, sides })}</span><span class="du-r"><b>${recordText({ w, d, l })}</b><small>${plural(g, "game")}</small></span>`;
+  return extra ? `<details class="${cls}"><summary>${body}<span class="du-a chev" aria-hidden="true"></span></summary>${extra}</details>` : `<div class="${cls}">${body}<span class="du-a">${action}</span></div>`;
+}
+export const withDraws = (r) => ({ ...r, w: r.w || 0, l: r.l || 0, d: r.g - (r.w || 0) - (r.l || 0) });
+export const h2hLink = (a, b, an, bn) => `<a class="btn-s" href="#/h2h/${a}/${b}" aria-label="Head to head: ${esc(an)} v ${esc(bn)}">H2H</a>`;
+/* Team-against-team pairings inside a club pairing. p: { tid, tname, oid, oname, g, w, l } */
+export const pairList = (pairs, sides = false) => { const max = Math.max(...pairs.map((p) => p.g), 1); return `<div class="pairs">${pairs.map((p) => duelRow({ ...withDraws(p), sides, max, label: `${esc(p.tname)} <i class="v">v</i> ${esc(p.oname)}`, action: h2hLink(p.tid, p.oid, p.tname, p.oname) })).join("")}</div>`; };
+export const recordLegend = '<p class="note key"><i class="w"></i>Won<i class="d"></i>Drawn<i class="l"></i>Lost</p>';
 
 /* Finishing position per tournament over time (rank 1 at the top). `history` rows need season, rank, field, id, name, tg. */
 export function placementBlock(history, withTeam = false) {
@@ -119,19 +179,9 @@ export function placementBlock(history, withTeam = false) {
   }));
   if (entries.length < 3) return "";
   const present = SECTION_COLOURS.filter(([, col]) => entries.some((e) => e.colour === col));
-  const chart = placementChart(entries, seasonSpan(entries.map((e) => e.season)), { legend: present, aria: "Finishing position in each tournament, by season" });
-  return chart ? `<section class="sec"><h2>Placement over time <small>finishing position per tournament</small></h2>${chart}</section>` : "";
+  const chart = placementChart(entries, seasonSpan(entries.map((e) => e.season)), { sw: slotWidth(seasonSpan(entries.map((e) => e.season)).length), legend: present, aria: "Finishing position in each tournament, by season" });
+  return chart ? `<section class="sec" id="s-placing"><h2>Every finish</h2>${chart}</section>` : "";
 }
-/* Head-to-head record against the most-played opponents as won/lost bars. rows: {label (html), name, g, w, l} */
-export function opponentBars(opps) {
-  return segmentRows(opps.map((o) => ({
-    label: o.label, action: o.action,
-    parts: [{ n: o.w || 0, colour: CC.win }, { n: Math.max(0, o.g - (o.w || 0) - (o.l || 0)), colour: CC.silver }, { n: o.l || 0, colour: CC.loss }],
-    text: `${o.w || 0}–${o.l || 0}`,
-    tip: [o.name, `Won ${o.w || 0}, lost ${o.l || 0}${o.g - (o.w || 0) - (o.l || 0) > 0 ? `, drew ${o.g - (o.w || 0) - (o.l || 0)}` : ""}`, `${o.g} games`],
-  })), {}) + legendHtml([["Won", CC.win], ["Drawn", CC.silver], ["Lost", CC.loss]]);
-}
-
 /* "Data last updated" date, written into the snapshot by web/build_data.py. */
 export function updatedNote() {
   let d; try { d = one("SELECT value v FROM meta WHERE key = 'updated'").v; } catch { return ""; }

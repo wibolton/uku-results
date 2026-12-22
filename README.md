@@ -23,12 +23,15 @@ web/public/         copied as-is: data/uku-web.db, favicon, robots.txt, sitemap.
 web/src/main.ts     entry: imports the stylesheet and the router
 web/src/core.ts     DB access (q/one), formatting helpers, links, URL/query helpers
 web/src/filters.ts  filter bar, row filters, sorting, SQL views
+web/src/search.ts   search boxes and the "/" finder
 web/src/shared.ts   building blocks used by several pages
 web/src/charts.ts   SVG/HTML chart helpers
 web/src/pages/*.ts  one module per page
 web/src/router.ts   routing, database loading and startup
 web/src/style.css, web/src/fonts/
 ```
+`docs/design-review.md` explains the design system: what each colour means, the components and the breakpoints.
+
 Modules use plain ES imports. Types are checked by `tsc` but `noImplicitAny` is still off; turning it on is the next step for tightening them.
 
 ## Tests
@@ -36,7 +39,7 @@ Modules use plain ES imports. Types are checked by `tsc` but `noImplicitAny` is 
 npm test           # builds, then runs the browser smoke tests against dist/
 BASELINE_DIR=<other copy of the site> npm test   # also require identical page text
 ```
-Browser smoke tests (playwright-core driving your installed Chrome; `BROWSER=msedge` for Edge) cover every route, console errors, search, bracket drawing and toggling, and sorting.
+Browser smoke tests (playwright-core driving your installed Chrome; `BROWSER=msedge` for Edge) cover every route, console errors, search, bracket drawing and toggling, sorting, filters, Back and keyboard behaviour, and page width on phone, tablet and desktop.
 
 ## Updating the data
 Only `web/public/data/uku-web.db` is regenerated, by the private pipeline. Everything else here is edited directly.
