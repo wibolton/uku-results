@@ -1,8 +1,11 @@
+import { bindFilters, ctypeSelect, ctypeSql, filterBar, filterSql } from "../filters";
+import { L, app, gd, pct, q } from "../core";
+import { lollipopRows, tableToggle } from "../charts";
 "use strict";
 /* Page: stats. */
 
-const STATS_TAB = {};  // section title -> index of the tab last chosen
-function stats({ query }) {
+const STATS_TAB: Record<string, any> = {};  // section title -> index of the tab last chosen
+export function stats({ query }) {
   const f = filterSql(query);
   const base = f.params;
   const joinT = (a) => `JOIN tournaments t ON t.id = ${a}.tournament_id`;
@@ -51,11 +54,11 @@ function stats({ query }) {
 
   app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">Use the filters to slice everything below.</p></div>${filterBar(query)}<div class="filters" style="margin-top:-6px">${ctypeSelect(query)}</div>
     ${tabbed("Club leaderboards", clubPanels)}`;
-  app.querySelectorAll(".tabs").forEach((sec) => sec.querySelector(".seg").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-tab]"); if (!btn) return;
-    STATS_TAB[sec.querySelector("h2").textContent] = +btn.dataset.tab;
-    sec.querySelectorAll("[data-tab]").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-    sec.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
+  app.querySelectorAll(".tabs").forEach((sec) => sec.querySelector(".seg")!.addEventListener("click", (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>("[data-tab]"); if (!btn) return;
+    STATS_TAB[sec.querySelector("h2")!.textContent!] = +btn.dataset.tab!;
+    sec.querySelectorAll("[data-tab]").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    sec.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
   }));
   bindFilters();
 }

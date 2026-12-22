@@ -1,12 +1,15 @@
+import { ENTRIES, L, SECTION_COLOURS, esc, fmt, gd, join2, label, medalLegend, nonSenior, one, ordinal, parseHash, pct, q, seasonSpan, shortSeason } from "./core";
+import { filterSql } from "./filters";
+import { CC, genderColour, legendHtml, placementChart, segmentRows, tableToggle, winLineChart } from "./charts";
 "use strict";
 /* Shared building blocks used by several pages: tournament table, titles, records, season tables. */
 
 /* ---------- tournament table ---------- */
 /* Show only the first N table rows (by CSS, so sorting keeps working) with a button to expand. A row-filter search expands it too. */
 const COLLAPSE_N = 5;
-const collapseOpen = (n) => (n > COLLAPSE_N ? '<div class="collapsible">' : "<div>");
-const collapseClose = (n) => (n > COLLAPSE_N ? `<button type="button" class="more-toggle" aria-expanded="false" onclick="const w=this.closest('.collapsible');const o=w.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Show fewer':'Show all ${n}'">Show all ${n}</button></div>` : "</div>");
-function tournamentTable(rows, { showSeason = true, collapseAfter = null } = {}) {
+export const collapseOpen = (n) => (n > COLLAPSE_N ? '<div class="collapsible">' : "<div>");
+export const collapseClose = (n) => (n > COLLAPSE_N ? `<button type="button" class="more-toggle" aria-expanded="false" onclick="const w=this.closest('.collapsible');const o=w.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Show fewer':'Show all ${n}'">Show all ${n}</button></div>` : "</div>");
+export function tournamentTable(rows, { showSeason = true, collapseAfter = null }: { showSeason?: boolean; collapseAfter?: number | null } = {}) {
   if (!rows.length) return '<p class="empty">No tournaments match these filters.</p>';
   return `<table class="tourn"><thead><tr><th>Tournament</th>${showSeason ? "<th>Season</th>" : ""}<th>Division</th><th>Champion</th><th class="n">Teams</th></tr></thead><tbody>
     ${rows.map((r, i) => `<tr${collapseAfter != null && i >= collapseAfter ? ' class="more"' : ""}><td class="team t-name">${L.t(r.id, r.name)}</td>${showSeason ? `<td class="t-season">${L.season(r.season)}</td>` : ""}
@@ -14,15 +17,15 @@ function tournamentTable(rows, { showSeason = true, collapseAfter = null } = {})
       <td class="team t-champ">${r.champ ? L.team(r.champ_club, r.champ, r.champ_g, r.champ_a) : '<span class="dim">–</span>'}</td><td class="n num t-n">${r.n_teams ? fmt(r.n_teams) : '<span class="dim">–</span>'}</td></tr>`).join("")}
     </tbody></table>`;
 }
-const TCOLS = `t.id, t.name, t.season, t.category, t.gender, t.age_category, t.pitch_type, t.tier, t.n_games,
+export const TCOLS = `t.id, t.name, t.season, t.category, t.gender, t.age_category, t.pitch_type, t.tier, t.n_games,
   COALESCE(NULLIF((SELECT COUNT(*) FROM standings st WHERE st.tournament_id = t.id), 0),
            (SELECT COUNT(*) FROM (SELECT home_team_id x FROM games WHERE tournament_id = t.id UNION SELECT away_team_id FROM games WHERE tournament_id = t.id))) n_teams`;
 
 /* ---------- views ---------- */
-const SCOPE = ["category", "gender", "age", "pitch"];
-function qhref2(changes) {
+export const SCOPE = ["category", "gender", "age", "pitch"];
+export function qhref2(changes) {
   const { parts, query } = parseHash();
-  for (const [k, v] of Object.entries(changes)) { if (v) query[k] = v; else delete query[k]; }
+  for (const [k, v] of Object.entries(changes as Record<string, string>)) { if (v) query[k] = v; else delete query[k]; }
   const qs = new URLSearchParams(query).toString();
   return "#/" + parts.map(encodeURIComponent).join("/") + (qs ? "?" + qs : "");
 }
@@ -34,7 +37,7 @@ function qhref(key, value) {
 }
 
 /* Most titles, scoped by the page's filters (category / gender / age group / surface). */
-function titlesTable(query, extraWhere = [], extraParams = [], limit = 10) {
+function titlesTable(query, extraWhere: any[] = [], extraParams: any[] = [], limit = 10) {
   const f = filterSql(query, extraWhere);
   const rows = q(`SELECT c.id, c.name, SUM(s.rank = 1) gold, SUM(s.rank <= 3) podium, COUNT(*) apps
       FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id JOIN clubs c ON c.id = tm.club_id ${f.where}
@@ -45,7 +48,7 @@ function titlesTable(query, extraWhere = [], extraParams = [], limit = 10) {
 }
 
 /* Medal chart: stacked gold/silver/bronze bars for the clubs with most titles, with the plain table collapsed beneath. */
-function titlesBlock(query, extraWhere = [], extraParams = [], limit = 10) {
+export function titlesBlock(query, extraWhere: any[] = [], extraParams: any[] = [], limit = 10) {
   const f = filterSql(query, extraWhere);
   const rows = q(`SELECT c.id, c.name, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze, COUNT(*) apps
       FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id JOIN clubs c ON c.id = tm.club_id ${f.where}
@@ -63,7 +66,7 @@ function titlesBlock(query, extraWhere = [], extraParams = [], limit = 10) {
 /* Club table: win/loss record, win % and goal (point) difference. Sort by win % (default) or GD. */
 const med = (n, cls) => `<td class="n num ${n ? "" : "dim"}">${n ? `<span class="${cls}">${n}</span>` : "–"}</td>`;
 /* "By season" rows: one per season the club/team has any entry (games or standings), with medals from the standings. */
-function seasonRows(whoSql, id, cond, fp, desc) {
+export function seasonRows(whoSql, id, cond, fp, desc) {
   const rows = q(`SELECT t.season, MIN(t.year) y, COUNT(DISTINCT e.tournament_id) events, COUNT(r.team_id) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) - SUM(r.pa) gd
       FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id
       LEFT JOIN results r ON r.tournament_id = e.tournament_id AND r.team_id = e.team_id
@@ -73,7 +76,7 @@ function seasonRows(whoSql, id, cond, fp, desc) {
   return rows.map((r) => ({ ...r, gold: medals[r.season]?.gold || 0, silver: medals[r.season]?.silver || 0, bronze: medals[r.season]?.bronze || 0 }));
 }
 /* Win % per season as columns, with first/second/third-place finishes as medal dots underneath. Expects oldest season first. */
-function seasonTimeline(rowsAsc) {
+export function seasonTimeline(rowsAsc) {
   const by = Object.fromEntries(rowsAsc.map((r) => [r.season, r]));
   const items = seasonSpan(rowsAsc.map((r) => r.season)).map((s) => {
     const r = by[s];
@@ -86,9 +89,9 @@ function seasonTimeline(rowsAsc) {
   return winLineChart(items, { sw: 34, h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals" })
     + `<p class="note">Line: win % per season. Bars underneath: events entered. Gaps are seasons with no game scores.</p>`;
 }
-const seasonTable = (rows) => `<table><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">GD</th></tr></thead><tbody>
+export const seasonTable = (rows) => `<table><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">GD</th></tr></thead><tbody>
   ${rows.map((x) => `<tr><td>${L.season(x.season)}</td>${med(x.gold, "medal g")}${med(x.silver, "medal s")}${med(x.bronze, "medal b")}<td class="n num dim">${x.g || "–"}</td><td class="n num">${x.g ? `${x.w}–${x.l}` : "–"}</td><td class="n num">${x.g ? `${pct(x.w / x.g)}<span class="wl"><i style="width:${(x.w / x.g) * 100}%"></i></span>` : "–"}</td><td class="n num">${x.g ? gd(x.gd) : "–"}</td></tr>`).join("")}</tbody></table>`;
-function recordTable(query, extraWhere = [], extraParams = [], { limit = 40, minGames = 5 } = {}) {
+export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = [], { limit = 40, minGames = 5 } = {}) {
   const f = filterSql(query, extraWhere);
   const sort = query.sort === "gd" ? "gd" : query.sort === "medals" ? "medals" : "win";
   const order = { gd: "gd DESC, win DESC", medals: "gold DESC, silver DESC, bronze DESC, win DESC", win: "win DESC, gd DESC" }[sort];
@@ -101,7 +104,7 @@ function recordTable(query, extraWhere = [], extraParams = [], { limit = 40, min
       ${f.where} ${f.where ? "AND" : "WHERE"} r.opp_club_id != r.club_id
       GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${order} LIMIT ${limit}`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
   if (!rows.length) return `<p class="empty">No clubs with ${minGames}+ games for these filters.</p>`;
-  const th = (label, key, active, title) => `<th class="n${active ? " sorted" : ""}"><a href="${qhref("sort", key)}" title="${title || "Sort by " + label}">${label}${active ? " ▾" : ""}</a></th>`;
+  const th = (label, key, active?, title?) => `<th class="n${active ? " sorted" : ""}"><a href="${qhref("sort", key)}" title="${title || "Sort by " + label}">${label}${active ? " ▾" : ""}</a></th>`;
   return `<table class="season-t"><thead><tr><th>#</th><th>Club</th>${th("Medals", "medals", sort === "medals", "Sort by gold, then silver, then bronze")}<th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th>${th("Win %", "", sort === "win")}<th class="n">PF–PA</th>${th("GD", "gd", sort === "gd")}<th class="n">GD/game</th></tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.club(r.id, r.name)}</td><td class="n num dim">${r.gold + r.silver + r.bronze || "–"}</td>${med(r.gold, "medal g")}${med(r.silver, "medal s")}${med(r.bronze, "medal b")}<td class="n num dim">${r.g}</td><td class="n num">${r.w}–${r.l}</td>
       <td class="n num">${pct(r.win)}<span class="wl"><i style="width:${r.win * 100}%"></i></span></td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.gd)}</td><td class="n num">${(r.gd / r.g > 0 ? "+" : "") + (r.gd / r.g).toFixed(1)}</td></tr>`).join("")}</tbody></table>
@@ -109,7 +112,7 @@ function recordTable(query, extraWhere = [], extraParams = [], { limit = 40, min
 }
 
 /* Finishing position per tournament over time (rank 1 at the top). `history` rows need season, rank, field, id, name, tg. */
-function placementBlock(history, withTeam = false) {
+export function placementBlock(history, withTeam = false) {
   const entries = history.filter((h) => h.rank != null && h.season).map((h) => ({
     season: h.season, rank: h.rank, colour: genderColour(h.tg), href: `#/tournament/${h.id}`,
     tip: [h.name, `Finished ${ordinal(h.rank)}${h.field ? ` of ${h.field}` : ""}`, withTeam ? join2([h.team, label(h.tg), nonSenior(h.ta)]) : "", h.season],
@@ -120,7 +123,7 @@ function placementBlock(history, withTeam = false) {
   return chart ? `<section class="sec"><h2>Placement over time <small>finishing position per tournament</small></h2>${chart}</section>` : "";
 }
 /* Head-to-head record against the most-played opponents as won/lost bars. rows: {label (html), name, g, w, l} */
-function opponentBars(opps) {
+export function opponentBars(opps) {
   return segmentRows(opps.map((o) => ({
     label: o.label, action: o.action,
     parts: [{ n: o.w || 0, colour: CC.win }, { n: Math.max(0, o.g - (o.w || 0) - (o.l || 0)), colour: CC.silver }, { n: o.l || 0, colour: CC.loss }],
@@ -130,7 +133,7 @@ function opponentBars(opps) {
 }
 
 /* "Data last updated" date, written into the snapshot by web/build_data.py. */
-function updatedNote() {
+export function updatedNote() {
   let d; try { d = one("SELECT value v FROM meta WHERE key = 'updated'").v; } catch { return ""; }
   const t = d && new Date(d + "T12:00:00");
   return t && !isNaN(t) ? ` <span class="updated">Data last updated ${t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>` : "";

@@ -1,3 +1,5 @@
+import { label } from "./core";
+import { STICKY, app, db, esc, nonSenior, parseHash, q, setQuery, wordMatch } from "./core";
 "use strict";
 /* Shared filter bar, row filters, sorting and DB views. */
 
@@ -11,8 +13,8 @@ const FILTERS = [
   ["tier", "Tier", "t.tier"],
   ["type", "Event type", "t.tournament_type"],
 ];
-function filterSql(query, extra = []) {
-  const where = [...extra], params = [];
+export function filterSql(query, extra: any[] = []) {
+  const where = [...extra], params: any[] = [];
   for (const [k, , col] of FILTERS) {
     if (!query[k]) continue;
     if (STICKY.includes(k)) {  // multi-select: comma-separated values, any of them
@@ -24,27 +26,27 @@ function filterSql(query, extra = []) {
   return { where: where.length ? "WHERE " + where.join(" AND ") : "", params };
 }
 /* Season links grouped by decade (2020s, 2010s...). The newest decade, or the one holding the current season, starts open; the rest fold away. */
-function seasonPicker(seasons, current, qs = "") {
+export function seasonPicker(seasons, current?, qs = "") {
   const decade = (s) => Math.floor(parseInt(s, 10) / 10) * 10;
-  const groups = new Map();
+  const groups = new Map<any, any>();
   for (const s of seasons) { const d = decade(s); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(s); }
   const openDecade = current ? decade(current) : Math.max(...groups.keys());
   return `<div class="decades">${[...groups].sort((a, b) => b[0] - a[0]).map(([d, ss]) => `<details${d === openDecade ? " open" : ""}><summary>${d}s <small>${ss.length} season${ss.length === 1 ? "" : "s"}</small></summary>
     <div class="seasons">${ss.map((s) => `<a href="#/season/${encodeURIComponent(s)}${qs}" class="${s === current ? "on" : ""}">${esc(s)}</a>`).join("")}</div></details>`).join("")}</div>`;
 }
 /* Club type filter (club / university / junior / national, or "everything but national"), shared by Clubs and Stats. */
-function ctypeSql(query, alias) {
+export function ctypeSql(query, alias) {
   const v = query.ctype || "";
   if (!v) return { sql: "", params: [] };
   return v[0] === "-" ? { sql: `COALESCE(${alias}.club_type, '') != ?`, params: [v.slice(1)] } : { sql: `${alias}.club_type = ?`, params: [v] };
 }
-function ctypeSelect(query) {
+export function ctypeSelect(query) {
   const o = (v, text) => `<option value="${v}"${query.ctype === v ? " selected" : ""}>${text}</option>`;
   return `<div><label>National teams</label><select data-k="ctype" class="${query.ctype ? "on" : ""}">${o("", "Included")}${o("-national", "Excluded")}${o("national", "Only")}</select></div>`;
 }
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
-function filterBar(query, { search = false, only, within } = {}) {
+export function filterBar(query, { search = false, only, within }: { search?: boolean; only?: string[]; within?: any } = {}) {
   const fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
     let vals = q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
     if (k === "season") vals.reverse();
@@ -64,7 +66,7 @@ function filterBar(query, { search = false, only, within } = {}) {
   return `<div class="filters">${s}${fields}${Object.keys(query).some((k) => !only || only.includes(k)) ? `<a class="clear" href="${here}?clear=1">Clear filters</a>` : ""}</div>`;
 }
 /* Every table with many rows gets a "Filter rows…" box that hides rows not containing the text. */
-function addRowFilters() {
+export function addRowFilters() {
   if (app.querySelector('.filters [data-k="q"]')) return;  // the page already has its own search box
   app.querySelectorAll("table").forEach((tb) => {
     const rows = [...tb.tBodies[0]?.rows || []];
@@ -72,7 +74,7 @@ function addRowFilters() {
     const box = document.createElement("div");
     box.className = "rowfilter";
     box.innerHTML = `<input type="search" placeholder="Filter rows… (${rows.length})" aria-label="Filter rows">`;
-    const input = box.firstElementChild;
+    const input = box.firstElementChild as HTMLInputElement;
     input.addEventListener("input", () => {
       const t = input.value.trim().toLowerCase();
       let shown = 0;
@@ -84,7 +86,7 @@ function addRowFilters() {
   });
 }
 /* Click a column title to sort a table by it (again to reverse). Tables that already sort through the URL (their titles are links) and the grid-style cross tables are left alone. */
-function addSorting() {
+export function addSorting() {
   const num = (t) => { const m = /^[+\-\u2212]?\s*\d[\d,]*(?:\.\d+)?/.exec(t); return m ? parseFloat(m[0].replace(/[,\s]/g, "").replace("\u2212", "-")) : null; };
   app.querySelectorAll("table").forEach((tb) => {
     const head = tb.tHead?.rows[0], body = tb.tBodies[0];
@@ -96,7 +98,7 @@ function addSorting() {
         const rows = [...body.rows], vals = new Map(rows.map((r) => [r, (r.cells[ci]?.innerText || "").trim()]));
         const numeric = rows.filter((r) => num(vals.get(r)) != null).length > rows.length / 2;
         const dir = th.dataset.dir === "asc" ? "desc" : th.dataset.dir === "desc" ? "asc" : numeric ? "desc" : "asc";
-        const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v.toLowerCase(); };
+        const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v!.toLowerCase(); };
         rows.sort((a, b) => { const x = key(a), y = key(b); const c = numeric ? (x === y ? 0 : x < y ? -1 : 1) : String(x).localeCompare(String(y), undefined, { numeric: true }); return dir === "asc" ? c : -c; });
         rows.forEach((r) => body.appendChild(r));
         if (tb.closest(".latest")) rows.forEach((r, i) => r.classList.toggle("more", i >= 5));  // keep the "show more" cut-off at the top five
@@ -107,17 +109,17 @@ function addSorting() {
   });
 }
 let refocusSearch = false;
-function bindFilters() {
-  app.querySelectorAll(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
+export function bindFilters() {
+  app.querySelectorAll<HTMLInputElement>(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
   // Search boxes apply as you type (after a short pause); the page re-renders, so the cursor is put back afterwards.
-  const box = app.querySelector('.filters input[data-k="q"]');
+  const box = app.querySelector<HTMLInputElement>('.filters input[data-k="q"]');
   if (box) {
     if (refocusSearch) { refocusSearch = false; box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
     let timer;
     box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { refocusSearch = true; setQuery("q", box.value.trim()); }, 250); });
   }
-  app.querySelectorAll("[data-seg]").forEach((el) => el.addEventListener("click", () => {
-    const k = el.dataset.seg, v = el.dataset.v;
+  app.querySelectorAll<HTMLElement>("[data-seg]").forEach((el) => el.addEventListener("click", () => {
+    const k = el.dataset.seg!, v = el.dataset.v;
     if (!v) return setQuery(k, "");
     const cur = (parseHash().query[k] || "").split(",").filter(Boolean);
     setQuery(k, (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).join(","));
@@ -125,7 +127,7 @@ function bindFilters() {
 }
 
 /* Temp views: per-team result rows (scored games only), club-level rows, and one champion per tournament. */
-function createViews() {
+export function createViews() {
   const ok = "g.home_score IS NOT NULL AND g.away_score IS NOT NULL AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL AND g.home_team_id != g.away_team_id";
   db.run(`CREATE TEMP VIEW results AS
     SELECT g.tournament_id, g.stage, g.home_team_id team_id, g.away_team_id opp_id, g.home_score pf, g.away_score pa FROM games g WHERE ${ok}
@@ -137,4 +139,4 @@ function createViews() {
     SELECT s.tournament_id, tm.id team_id, tm.name team, tm.club_id, tm.gender, tm.age_category FROM standings s JOIN teams tm ON tm.id = s.team_id
     WHERE s.rank = 1 AND s.rowid = (SELECT MIN(s2.rowid) FROM standings s2 WHERE s2.tournament_id = s.tournament_id AND s2.rank = 1)`);
 }
-const CHAMP_SQL = `(SELECT team FROM champions c WHERE c.tournament_id = t.id) champ, (SELECT club_id FROM champions c WHERE c.tournament_id = t.id) champ_club, (SELECT gender FROM champions c WHERE c.tournament_id = t.id) champ_g, (SELECT age_category FROM champions c WHERE c.tournament_id = t.id) champ_a`;
+export const CHAMP_SQL = `(SELECT team FROM champions c WHERE c.tournament_id = t.id) champ, (SELECT club_id FROM champions c WHERE c.tournament_id = t.id) champ_club, (SELECT gender FROM champions c WHERE c.tournament_id = t.id) champ_g, (SELECT age_category FROM champions c WHERE c.tournament_id = t.id) champ_a`;

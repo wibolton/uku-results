@@ -1,10 +1,15 @@
+import { qhref2 } from "../shared";
+import { bindFilters, ctypeSelect, ctypeSql, filterBar, filterSql } from "../filters";
+import { ENTRIES, L, app, cap, esc, fmt, gd, head, join, join2, label, nonSenior, one, pct, q, wordLike } from "../core";
+import { SCOPE, collapseClose, collapseOpen, opponentBars, placementBlock, seasonRows, seasonTable, seasonTimeline } from "../shared";
+import { tableToggle, tipAttr } from "../charts";
 "use strict";
 /* Pages: clubs list, club, team. */
 
-function clubs({ query }) {
+export function clubs({ query }) {
   const f = filterSql(query);
   const cond = f.where ? f.where.replace("WHERE ", "AND ") : "";
-  const where = ["c.id IN (SELECT club_id FROM teams)"], params = [];
+  const where = ["c.id IN (SELECT club_id FROM teams)"], params: any[] = [];
   if (query.q) { const w = wordLike("c.name", query.q); where.push(w.sql); params.push(...w.params); }
   const ct = ctypeSql(query, "c"); if (ct.sql) { where.push(ct.sql); params.push(...ct.params); }
   const SORTS = { name: "c.name COLLATE NOCASE", events: "tourneys", games: "games", titles: "gold", win: "(games >= 10) DESC, win", gd: "gd" };  // win %: clubs with fewer than 10 games sort below the ranked ones
@@ -38,7 +43,7 @@ function clubs({ query }) {
   bindFilters();
 }
 
-function club({ parts, query }) {
+export function club({ parts, query }) {
   const id = +parts[1];
   const c = one("SELECT * FROM clubs WHERE id = ?", [id]);
   if (!c.id) { app.innerHTML = '<p class="empty">Club not found.</p>'; return; }
@@ -77,7 +82,7 @@ function club({ parts, query }) {
   bindFilters();
 }
 
-function team({ parts, query }) {
+export function team({ parts, query }) {
   const id = +parts[1];
   const tm = one("SELECT t.*, c.name club, c.club_type FROM teams t JOIN clubs c ON c.id = t.club_id WHERE t.id = ?", [id]);
   if (!tm.id) { app.innerHTML = '<p class="empty">Team not found.</p>'; return; }
@@ -118,8 +123,8 @@ function team({ parts, query }) {
   const sibSec = document.getElementById("sibs");
   if (sibSec) {
     const apply = () => {
-      const g = sibSec.querySelector('[data-sib="gender"]')?.value || "", a = sibSec.querySelector('[data-sib="age_category"]')?.value || "";
-      sibSec.querySelectorAll("tbody tr").forEach((r) => { r.hidden = (g && r.dataset.gender !== g) || (a && r.dataset.age !== a); });
+      const g = sibSec.querySelector<HTMLSelectElement>('[data-sib="gender"]')?.value || "", a = sibSec.querySelector<HTMLSelectElement>('[data-sib="age_category"]')?.value || "";
+      sibSec.querySelectorAll<HTMLElement>("tbody tr").forEach((r) => { r.hidden = !!((g && r.dataset.gender !== g) || (a && r.dataset.age !== a)); });
     };
     sibSec.querySelectorAll("select").forEach((s) => s.addEventListener("change", apply));
   }

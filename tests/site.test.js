@@ -1,8 +1,8 @@
 // Browser smoke tests for the static site. Run from the repo root:  npm test
 //
-//   SITE_DIR=<dir>      site to test (default: public)
+//   SITE_DIR=<dir>      built site to test (default: dist; `npm test` builds it first)
 //   BASELINE_DIR=<dir>  also render every route there and require identical page text,
-//                       e.g. BASELINE_DIR=<other copy>/web/public npm test
+//                       e.g. BASELINE_DIR=<other built or static copy of the site> npm test
 //   BROWSER=<channel|path>  chrome (default), msedge, or a path to an executable
 //
 // Uses playwright-core with an already-installed Chrome/Edge, so there is no browser download.
@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright-core");
 
-const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(__dirname, "..", "web", "public"));
+const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(__dirname, "..", "dist"));
 const BASELINE_DIR = process.env.BASELINE_DIR && path.resolve(process.env.BASELINE_DIR);
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".db": "application/octet-stream", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain", ".xml": "application/xml" };
 
@@ -123,6 +123,12 @@ test("a tournament page draws a bracket and standings", async () => {
   for (const h of hrefs) { await go(page, h); if (await page.locator(".kb svg").count()) { found = true; break; } }
   assert.ok(found, "no bracket drawn on the first 40 tournaments");
   assert.ok(await page.locator("table").count() > 0, "no table on the tournament page");
+  // the Bracket/List toggle uses inline onclick handlers, which need setKbView to be a global
+  const kb = page.locator(".kb").first();
+  await kb.locator(".kb-tools button", { hasText: "List" }).click();
+  assert.equal(await kb.getAttribute("data-view"), "list");
+  await kb.locator(".kb-tools button", { hasText: "Bracket" }).click();
+  assert.equal(await kb.getAttribute("data-view"), "bracket");
   assert.deepEqual(page.problems, []);
 });
 

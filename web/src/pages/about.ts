@@ -1,3 +1,6 @@
+import { filterSql } from "../filters";
+import { L, REPORT_URL, app, fmt, one, q, seasonSpan, shortSeason } from "../core";
+import { CC, dualSeriesChart, legendHtml, tableToggle } from "../charts";
 "use strict";
 /* Page: about (and the data-coverage block). */
 
@@ -17,7 +20,7 @@ function coverageBlock(query) {
       <p class="note">${covItems.find((i) => i.value) ? `Game scores could not be found for seasons before ${covItems.find((i) => i.value).label}, so those show events only. ` : ""}Gaps are seasons where no game scores were found, so older seasons are patchier than recent ones.</p>${tableToggle(`<table><thead><tr><th>Season</th><th class="n">Tournaments</th><th class="n">Games</th></tr></thead><tbody>${[...covItems].reverse().map((i) => { const r = cov[i.label]; return `<tr><td>${L.season(i.label)}</td><td class="n num">${r ? r.n : "–"}</td><td class="n num">${r?.games ? fmt(r.games) : "–"}</td></tr>`; }).join("")}</tbody></table>`)}</div>`;
 }
 
-function about() {
+export function about() {
   const n = one(`SELECT (SELECT COUNT(*) FROM tournaments) t,
       (SELECT COUNT(*) FROM tournaments WHERE n_games > 0) tg,
       (SELECT COUNT(*) FROM tournaments WHERE COALESCE(n_games, 0) = 0 AND id IN (SELECT tournament_id FROM standings)) so,

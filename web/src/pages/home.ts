@@ -1,7 +1,11 @@
+import { tournamentTable } from "../shared";
+import { app, esc, fmt, one, q, wordLike } from "../core";
+import { CHAMP_SQL, bindFilters, filterBar, filterSql, seasonPicker } from "../filters";
+import { SCOPE, TCOLS, titlesBlock, updatedNote } from "../shared";
 "use strict";
 /* Pages: home and tournaments list. */
 
-function home({ query }) {
+export function home({ query }) {
   const c = one(`SELECT (SELECT COUNT(*) FROM tournaments) t, (SELECT COUNT(*) FROM games) g, (SELECT COALESCE(SUM(home_score + away_score), 0) FROM games) goals,
                         (SELECT COUNT(*) FROM clubs WHERE id IN (SELECT club_id FROM teams)) c,
                         (SELECT MIN(year) FROM tournaments) y0, (SELECT MAX(year) FROM tournaments WHERE n_games > 0) y1`);
@@ -21,9 +25,9 @@ function home({ query }) {
     <section class="sec"><h2>Most titles, all time <small><a href="#/stats">More stats →</a></small></h2>
       ${titlesBlock(allSeasonsQuery)}</section>`;
   bindFilters();
-  const box = document.getElementById("sr");
-  document.getElementById("gs").addEventListener("input", (e) => {
-    const t = e.target.value.trim();
+  const box = document.getElementById("sr")!;
+  document.getElementById("gs")!.addEventListener("input", (e) => {
+    const t = (e.target as HTMLInputElement).value.trim();
     if (t.length < 2) { box.hidden = true; return; }
     const like = `%${t}%`;
     const clubs = (() => { const w = wordLike("name", t); return q(`SELECT id, name, club_type FROM clubs WHERE ${w.sql} AND id IN (SELECT club_id FROM teams) ORDER BY name LIMIT 6`, w.params); })();
@@ -34,8 +38,8 @@ function home({ query }) {
   });
 }
 
-function tournaments({ query }) {
-  const extra = [], ep = [];
+export function tournaments({ query }) {
+  const extra: any[] = [], ep: any[] = [];
   if (query.q) { const w = wordLike("t.name", query.q); extra.push(w.sql); ep.push(...w.params); }
   const f = filterSql(query, extra);
   const rows = q(`SELECT ${TCOLS}, ${CHAMP_SQL} FROM tournaments t ${f.where} ORDER BY t.year DESC, t.name`, [...ep, ...f.params]);

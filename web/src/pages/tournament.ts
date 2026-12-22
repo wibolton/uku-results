@@ -1,3 +1,5 @@
+import { L, app, cap, esc, gd, head, join, join2, label, nonSenior, one, ordinal, q } from "../core";
+import { tableToggle } from "../charts";
 "use strict";
 /* Page: single tournament (pools, brackets, standings, games) and bracket interactions. */
 
@@ -25,7 +27,7 @@ function bracketForest(gs, rankOf) {
   };
   const mins = (t) => { const m = /(\d{1,2})[:.](\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : 1e6; };  // "9:30" -> 570
 
-  const seen = new Set(), games = [];
+  const seen = new Set<any>(), games: any[] = [];
   for (const g of gs) {
     if (!g.home_team_id || !g.away_team_id || g.home_team_id === g.away_team_id) continue;
     const k = `${g.game_code}|${g.home_team_id}|${g.away_team_id}`;
@@ -35,29 +37,29 @@ function bracketForest(gs, rankOf) {
   const ordered = [...games].sort((a, b) => dayKey(a.day) - dayKey(b.day) || mins(a.time) - mins(b.time) || a.id - b.id);
   const idx = new Map(ordered.map((g, i) => [g, i]));
   const teamsIn = (g) => [g.home_team_id, g.away_team_id];
-  const prev = (t, g) => { for (let i = idx.get(g) - 1; i >= 0; i--) if (teamsIn(ordered[i]).includes(t)) return ordered[i]; return null; };
-  const next = (t, g) => { for (let i = idx.get(g) + 1; i < ordered.length; i++) if (teamsIn(ordered[i]).includes(t)) return ordered[i]; return null; };
+  const prev = (t, g) => { for (let i = idx.get(g)! - 1; i >= 0; i--) if (teamsIn(ordered[i]).includes(t)) return ordered[i]; return null; };
+  const next = (t, g) => { for (let i = idx.get(g)! + 1; i < ordered.length; i++) if (teamsIn(ordered[i]).includes(t)) return ordered[i]; return null; };
 
   // Roots: games after which neither team plays again. Best-placed first, so the first tree is the main bracket.
-  const best = (g) => { const a = rankOf[g.home_team_id] || 999, b = rankOf[g.away_team_id] || 999; return [Math.min(a, b), a + b, -idx.get(g)]; };
+  const best = (g) => { const a = rankOf[g.home_team_id] || 999, b = rankOf[g.away_team_id] || 999; return [Math.min(a, b), a + b, -idx.get(g)!]; };
   const roots = ordered.filter((g) => !next(g.home_team_id, g) && !next(g.away_team_id, g))
     .sort((a, b) => { const x = best(a), y = best(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-  const claimed = new Set(), edges = new Set();
+  const claimed = new Set<any>(), edges = new Set<any>();
   const build = (g) => {
     claimed.add(g);
     return { g, kids: teamsIn(g).map((t) => { const p = prev(t, g); if (!p || claimed.has(p)) return null; edges.add(`${p.id}>${g.id}`); return { t, node: build(p) }; }) };
   };
-  const trees = [];
+  const trees: any[] = [];
   for (const r of roots) if (!claimed.has(r)) trees.push(build(r));
   if (!trees.length) return "";
 
   const topRank = (n) => Math.min(rankOf[n.g.home_team_id] || 999, rankOf[n.g.away_team_id] || 999, ...n.kids.filter(Boolean).map((k) => topRank(k.node)));
   // Layout: leaves take vertical slots, a parent sits between its feeders, trees are stacked.
   const BW = 190, BH = 54, COL = 40, TOP = 34, STEP = BH + 12, TGAP = 34;
-  const nodes = [];
+  const nodes: any[] = [];
   let cursor = 0;
   for (const tree of trees) {
-    const mine = [], ctr = { i: 0 };
+    const mine: any[] = [], ctr = { i: 0 };
     const place = (n, d) => {
       n.depth = d; mine.push(n);
       const ks = n.kids.filter(Boolean).sort((a, b) => topRank(a.node) - topRank(b.node));  // the branch holding the best-ranked team goes on top
@@ -116,7 +118,7 @@ function bracketForest(gs, rankOf) {
   return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>`;
 }
 
-function tournament({ parts }) {
+export function tournament({ parts }) {
   const id = +parts[1];
   const t = one("SELECT * FROM tournaments WHERE id = ?", [id]);
   if (!t.id) { app.innerHTML = '<p class="empty">Tournament not found.</p>'; return; }
@@ -128,7 +130,7 @@ function tournament({ parts }) {
   const games = q(`SELECT g.*, h.name hn, h.club_id hc, h.gender hg, h.age_category ha, a.name an, a.club_id ac, a.gender ag, a.age_category aa FROM games g
                    LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id
                    WHERE g.tournament_id = ? ORDER BY g.id`, [id]);
-  const byStage = {};
+  const byStage: Record<string, any> = {};
   for (const g of games) (byStage[g.stage || "other"] ||= []).push(g);
   const champ = standings.find((s) => s.rank === 1);
   const meta = join([t.season ? L.season(t.season) : "", esc(join2([label(t.category), label(t.gender), nonSenior(t.age_category), t.tier, label(t.pitch_type), t.tournament_type])),
@@ -154,7 +156,7 @@ function tournament({ parts }) {
   };
   /* Pool cross-table: one row per team, scores from that team's point of view, shaded by margin. */
   const crossTable = (gs) => {
-    const names = new Map(), parent = new Map();
+    const names = new Map<any, any>(), parent = new Map<any, any>();
     const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
     for (const g of gs) {
       if (g.home_score == null || g.away_score == null || !g.home_team_id || !g.away_team_id) return "";
@@ -162,11 +164,11 @@ function tournament({ parts }) {
       for (const t of [g.home_team_id, g.away_team_id]) if (!parent.has(t)) parent.set(t, t);
       parent.set(find(g.home_team_id), find(g.away_team_id));
     }
-    const comps = {};
+    const comps: Record<string, any> = {};
     for (const t of names.keys()) (comps[find(t)] ||= []).push(t);
     const groups = Object.values(comps);
     if (!groups.length || groups.some((m) => m.length < 3 || m.length > 8)) return "";  // too small or too big for a readable grid
-    const cell = {};
+    const cell: Record<string, any> = {};
     for (const g of gs) { (cell[g.home_team_id + ">" + g.away_team_id] ||= []).push([g.home_score, g.away_score]); (cell[g.away_team_id + ">" + g.home_team_id] ||= []).push([g.away_score, g.home_score]); }
     const shade = (a, b) => { const m = Math.min(Math.abs(a - b), 10) / 10; return a > b ? `rgba(29,122,75,${.12 + m * .3})` : a < b ? `rgba(179,64,47,${.1 + m * .26})` : "rgba(106,111,123,.18)"; };
     const grid = (ids) => `<div class="chart-wrap"><table class="xtab"><thead><tr><th></th>${ids.map((i) => `<th title="${esc(names.get(i))}">${esc(names.get(i))}</th>`).join("")}</tr></thead><tbody>
@@ -180,13 +182,13 @@ function tournament({ parts }) {
   /* Pools: one card per pool, from the game code (e.g. "A3vA5" is pool A). Teams ranked by wins, then goal difference. */
   const poolOf = (g) => { const m = /^([A-Za-z]+)\d/.exec(g.game_code || ""); return m ? m[1].toUpperCase() : null; };
   const poolsSection = (gs) => {
-    const groups = {}, other = [];
+    const groups: Record<string, any> = {}, other: any[] = [];
     for (const g of gs) { const p = poolOf(g); if (p) (groups[p] ||= []).push(g); else other.push(g); }
     const letters = Object.keys(groups).sort();
     const plain = (list) => `<table class="games"><tbody>${list.map((g) => gameRow(g)).join("")}</tbody></table>`;
     if (!letters.length) return `<section class="sec"><h2>Pool games <small>${gs.length} games</small></h2>${plain(gs)}</section>`;
     const cards = letters.map((p) => {
-      const pg = groups[p], rec = {};
+      const pg = groups[p], rec: Record<string, any> = {};
       const side = (id, name, club, gender, age, pf, pa) => {
         if (!id) return;
         const r = rec[id] ||= { id, name, gender, age, w: 0, d: 0, l: 0, pf: 0, pa: 0 };
@@ -208,7 +210,7 @@ function tournament({ parts }) {
   /* Knockout games: a left-to-right bracket (built from the teams' paths through the games) with a list view alongside.
      If the games don't form a sensible bracket it falls back to the list, grouped by day. */
   const knockoutSection = (stage, gs) => {
-    const seen = new Set(), uniq = [];
+    const seen = new Set<any>(), uniq: any[] = [];
     for (const g of gs) { const k = `${g.game_code}|${g.home_team_id}|${g.away_team_id}`; if (!seen.has(k)) { seen.add(k); uniq.push(g); } }
     // List view: best-ranked games first (the 1v2 final on top, then 3v4, 5v6...), then by time within the same level.
     const rk = (g) => [rankOf[g.home_team_id] || 999, rankOf[g.away_team_id] || 999];
@@ -225,7 +227,7 @@ function tournament({ parts }) {
     if (games.length) return "";
     const at = (n) => standings.find((x) => x.rank === n);
     if (!at(1) || !at(2) || !at(3)) return "";
-    const slot = (n) => { const x = at(n); return `<div class="p${n}"><b>${n}</b><a href="#/team/${x.team_id}">${esc(x.name)}</a><small>${esc(join2([label(x.tg), nonSenior(x.ta)]))}</small></div>`; };
+    const slot = (n) => { const x = at(n)!; return `<div class="p${n}"><b>${n}</b><a href="#/team/${x.team_id}">${esc(x.name)}</a><small>${esc(join2([label(x.tg), nonSenior(x.ta)]))}</small></div>`; };
     return `<section class="sec"><h2>Podium</h2><div class="podium">${slot(2)}${slot(1)}${slot(3)}</div></section>`;
   })();
   app.innerHTML = head(join2([label(t.category), label(t.gender)]) || "Tournament", esc(t.name), meta,
@@ -248,19 +250,21 @@ function setKbView(btn, view) {
   kb.dataset.view = view;
   kb.querySelectorAll(".kb-tools button").forEach((b) => b.classList.toggle("on", b === btn));
 }
+// The generated HTML calls this from inline onclick attributes, so it has to be a global.
+Object.assign(window, { setKbView });
 /* Hovering a team in a bracket traces its games; the rest fade. */
 function clearBracketHl(svg) { svg.classList.remove("dim"); delete svg.dataset.hl; svg.querySelectorAll(".hl").forEach((n) => n.classList.remove("hl")); }
 document.addEventListener("mouseover", (e) => {
-  const el = e.target.closest?.(".bk-svg [data-team]");
+  const el = (e.target as Element).closest?.(".bk-svg [data-team]") as HTMLElement | null;
   if (!el) return;
-  const svg = el.closest(".bk-svg"), id = el.dataset.team;
+  const svg = el.closest(".bk-svg") as SVGElement, id = el.dataset.team;
   if (svg.dataset.hl === id) return;
   clearBracketHl(svg);
   svg.dataset.hl = id; svg.classList.add("dim");
   svg.querySelectorAll(`[data-team="${id}"]`).forEach((n) => n.classList.add("hl"));
 });
 document.addEventListener("mouseout", (e) => {
-  const svg = e.target.closest?.(".bk-svg");
-  if (!svg || svg.contains(e.relatedTarget)) return;
+  const svg = (e.target as Element).closest?.(".bk-svg") as SVGElement | null;
+  if (!svg || svg.contains(e.relatedTarget as Node | null)) return;
   clearBracketHl(svg);
 });

@@ -1,9 +1,23 @@
+import { stats } from "./pages/stats";
+import { setDb } from "./core";
+import { tournaments } from "./pages/home";
+import { tournament } from "./pages/tournament";
+import { club, clubs, team } from "./pages/clubs";
+import { h2h } from "./pages/h2h";
+import { about } from "./pages/about";
+import initSqlJs from "sql.js";
+import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import { home } from "./pages/home";
+import { seasons } from "./pages/seasons";
+import { FILTER_PAGES, STICKY, app, db, esc, loadSticky, parseHash, saveSticky, setUserSet, userSet } from "./core";
+import { addRowFilters, addSorting, createViews } from "./filters";
+import { chartsInit } from "./charts";
 "use strict";
 /* Router, DB loading and startup. Must load last. */
 
 /* ---------- router ---------- */
 const routes = { "": home, tournaments, tournament, season: seasons, seasons, clubs, club, team, h2h, stats, about };
-let lastPath = null;
+let lastPath: string | null = null;
 /* Tab/history title from the page's own <h1>. */
 function setTitle() {
   const h = app.querySelector("h1"), t = h && h.textContent.replace(/\s+/g, " ").trim();
@@ -26,24 +40,24 @@ function route() {
     }
     if (STICKY.some((k) => r.query[k])) saveSticky(r.query);
   }
-  userSet = false;
+  setUserSet(false);
   const samePage = lastPath === here;
   lastPath = here;
   const section = { tournament: "tournaments", season: "seasons", club: "clubs", team: "clubs", h2h: "clubs" }[r.parts[0]] || r.parts[0] || "";
   document.querySelectorAll(".top nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#/" + section));
   if (!samePage) window.scrollTo(0, 0);
   try { (routes[r.parts[0] || ""] || home)(r); setTitle(); scopeHeaders(); addRowFilters(); addSorting(); app.querySelectorAll(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); }
-  catch (e) { console.error(e); app.innerHTML = `<p class="empty">Something went wrong: ${esc(e.message)}</p>`; }
+  catch (e) { console.error(e); app.innerHTML = `<p class="empty">Something went wrong: ${esc((e as Error).message)}</p>`; }
 }
 /* Top-nav / brand clicks start the destination with clean filters; filters only persist while you stay within a page. */
-document.querySelector(".top").addEventListener("click", (e) => { if (e.target.closest("a")) saveSticky({}); });
+document.querySelector(".top")!.addEventListener("click", (e) => { if ((e.target as Element).closest("a")) saveSticky({}); });
 window.addEventListener("hashchange", route);
 
 /* Fetch the DB with a progress readout. "no-cache" makes the browser revalidate (ETag), so a data update is never served stale. */
 async function fetchDb(url) {
   const res = await fetch(url, { cache: "no-cache" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const total = +res.headers.get("Content-Length") || 0;
+  const total = +res.headers.get("Content-Length")! || 0;
   if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
   const reader = res.body.getReader(), out = new Uint8Array(total);
   let got = 0;
@@ -59,13 +73,13 @@ async function fetchDb(url) {
 
 (async () => {
   try {
-    const [SQL, buf] = await Promise.all([initSqlJs({ locateFile: (f) => `vendor/${f}` }), fetchDb("data/uku-web.db")]);
-    db = new SQL.Database(buf);
+    const [SQL, buf] = await Promise.all([initSqlJs({ locateFile: () => wasmUrl }), fetchDb("data/uku-web.db")]);
+    setDb(new SQL.Database(buf));
     createViews();
     chartsInit();
     route();
   } catch (e) {
     console.error(e);
-    app.innerHTML = `<p class="empty" role="alert">Couldn't load the results (${esc(e.message)}). This can happen on a slow or blocked connection. <button type="button" onclick="location.reload()">Try again</button></p>`;
+    app.innerHTML = `<p class="empty" role="alert">Couldn't load the results (${esc((e as Error).message)}). This can happen on a slow or blocked connection. <button type="button" onclick="location.reload()">Try again</button></p>`;
   }
 })();

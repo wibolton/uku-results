@@ -1,8 +1,11 @@
+import { L } from "../core";
+import { app, cap, esc, gd, head, join2, label, nonSenior, one, q } from "../core";
+import { marginChart, tipAttr } from "../charts";
 "use strict";
 /* Page: team head to head. */
 
 /* Team head to head: every recorded meeting between two teams, from the first team's side. */
-function h2h({ parts }) {
+export function h2h({ parts }) {
   const [a, b] = [+parts[1], +parts[2]];
   const T = (id) => one("SELECT t.*, c.name club FROM teams t JOIN clubs c ON c.id = t.club_id WHERE t.id = ?", [id]);
   const A = T(a), B = T(b);
@@ -75,5 +78,5 @@ function h2h({ parts }) {
     + (timeline ? `<section class="sec"><h2>Every meeting <small>win margin for ${esc(A.name)}, oldest to latest</small></h2>${timeline}</section>` : "")
     + `<section class="sec"><h2>Switch opponent</h2><select id="h2h-opp" aria-label="Choose another opponent for ${esc(A.name)}">${others.map((o) => `<option value="${o.id}"${o.id === b ? " selected" : ""}>${esc(o.name)}${secT(o) ? " (" + secT(o) + ")" : ""} · ${o.g} game${o.g === 1 ? "" : "s"}</option>`).join("")}</select></section>`
     + (n ? `<section class="sec"><h2>Meetings <small>${esc(A.name)}'s score first</small></h2><table><thead><tr><th>Season</th><th>Tournament</th><th class="n">Score</th><th class="n">Result</th></tr></thead><tbody>${rows}</tbody></table></section>` : "");
-  app.querySelector("#h2h-opp")?.addEventListener("change", (e) => { location.hash = `#/h2h/${a}/${e.target.value}`; });
+  app.querySelector("#h2h-opp")?.addEventListener("change", (e) => { location.hash = `#/h2h/${a}/${(e.target as HTMLSelectElement).value}`; });
 }

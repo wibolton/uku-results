@@ -19,5 +19,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Browser smoke tests drive the Chrome that ships on GitHub's ubuntu runners.
+      - run: npm run typecheck
+      # `npm test` builds the site, then drives the Chrome that ships on GitHub's ubuntu runners.
       - run: npm test
