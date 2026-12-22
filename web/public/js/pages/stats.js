@@ -75,7 +75,7 @@ function stats({ query }) {
           : `<tr><td class="team">${L.club(r.id1, r.n1)}</td><td class="n num">${r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="team">${L.club(r.id2, r.n2)}</td><td class="n num dim">${r.g}</td></tr>`).join("")) },
   ];
 
-  const switcher = `<div class="unit-toggle"><div class="seg" role="group" aria-label="Show leaderboards by">${[["", "Clubs"], ["team", "Teams"]].map(([v, t]) => `<button type="button" data-seg="by" data-v="${v}" class="${(query.by || "") === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
+  const switcher = `<div class="unit-toggle"><span class="unit-label">Show</span><div class="seg" role="group" aria-label="Show leaderboards by">${[["", "Clubs"], ["team", "Teams"]].map(([v, t]) => `<button type="button" data-seg="by" data-v="${v}" class="${(query.by || "") === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
 
   app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">Use the filters to slice everything below.</p></div>${filterBar(query, { extra: ctypeSelect(query), extraActive: !!query.ctype, seasonRange: true })}
     ${switcher}
