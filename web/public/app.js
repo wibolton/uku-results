@@ -962,9 +962,6 @@ function about() {
         <li><b>How we group things.</b> Seasons run from October to August (2024-25 means autumn 2024 to summer 2025). When you filter by gender, "Open" also includes men's events. Age groups other than senior are shown next to the team name.</li>
         <li><b>Unofficial.</b> This site is not run by or endorsed by UK Ultimate. The original spreadsheets remain the official record.</li>
       </ul>
-      <h2>Spotted something wrong?</h2>
-      <p>Please do say so by raising an issue on GitHub. Corrections to team names, merged or split clubs, missing tournaments and wrong scores are all welcome, and this archive will keep improving as they are fixed.</p>
-      <p><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Raise an issue on GitHub →</a></p>
     </div>
     <aside class="about-side">
       <h2>The archive</h2>
