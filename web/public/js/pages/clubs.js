@@ -32,7 +32,7 @@ function clubs({ query }) {
     ${ctypeSelect(query)}
     <div><label>Min games</label><select data-k="min" class="${query.min ? "on" : ""}">${opt("", "Any")}${opt("10", "10+")}${opt("25", "25+")}${opt("50", "50+")}${opt("100", "100+")}</select></div>
     <div><label>Min events</label><select data-k="minev" class="${query.minev ? "on" : ""}">${optE("", "Any")}${optE("2", "2+")}${optE("5", "5+")}${optE("10", "10+")}${optE("20", "20+")}${optE("50", "50+")}</select></div></div>
-    <div class="sec" style="margin-top:14px"><table><thead><tr>${th("Club", "name", "")}<th>Type</th>${th("Events", "events")}${th("Games", "games")}${th("Titles", "titles")}${th("Win %", "win")}${th("GD", "gd")}</tr></thead><tbody>
+    <div class="sec" style="margin-top:14px"><table class="clubs-t"><thead><tr>${th("Club", "name", "")}<th>Type</th>${th("Events", "events")}${th("Games", "games")}${th("Titles", "titles")}${th("Win %", "win")}${th("GD", "gd")}</tr></thead><tbody>
     ${rows.map((r) => `<tr><td class="team">${L.club(r.id, r.name)}</td><td class="tag">${esc(r.club_type || "")}</td><td class="n num">${fmt(r.tourneys)}</td><td class="n num">${fmt(r.games)}</td><td class="n num">${r.gold || '<span class="dim">–</span>'}</td><td class="n num">${r.games >= 10 ? pct(r.win) : '<span class="dim">–</span>'}</td><td class="n num">${r.games ? gd(r.gd) : "–"}</td></tr>`).join("")}
     </tbody></table></div>`;
   bindFilters();
