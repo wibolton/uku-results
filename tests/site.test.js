@@ -13,6 +13,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright-core");
+const initSqlJs = require("sql.js");
 
 const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(__dirname, "..", "dist"));
 const BASELINE_DIR = process.env.BASELINE_DIR && path.resolve(process.env.BASELINE_DIR);
@@ -37,6 +38,15 @@ before(async () => {
   browser = await chromium.launch(/[\\/]/.test(b) ? { executablePath: b } : { channel: b });
 });
 after(async () => { await browser?.close(); main?.server.close(); base?.server.close(); });
+
+/** One row from the site's own data file, for picking real ids to visit. */
+let data;
+async function openData(sql) {
+  data ||= new (await initSqlJs()).Database(fs.readFileSync(path.join(SITE_DIR, "data", "uku-web.db")));
+  const st = data.prepare(sql); st.step();
+  const row = st.getAsObject(); st.free();
+  return row;
+}
 
 /** Open a fresh page that records console errors, page errors and failed requests. */
 async function open(url) {
@@ -184,6 +194,140 @@ test("on a phone the filters fold behind a button", async () => {
   await page.evaluate(() => document.querySelector("#app .filters").classList.remove("open"));
   assert.ok(!(await page.locator("#app .filter-toggle").isVisible()), "no toggle on desktop");
   assert.ok(await page.locator("#app .filter-fields").isVisible(), "filters always shown on desktop");
+  assert.deepEqual(page.problems, []);
+});
+
+test("search opens from any page and remembers what was viewed", async () => {
+  const page = await open(main.url);
+  await go(page, "#/tournaments");
+  const first = page.locator('#app a[href^="#/tournament/"]').first();
+  const seen = await first.getAttribute("href");
+  await go(page, seen);
+  await page.keyboard.press("/");
+  await page.waitForSelector("#finder[open]");
+  assert.equal(await page.locator("#finder .results a").first().getAttribute("href"), seen, "recently viewed page is offered");
+  await page.fill("#finder input", "mixed nationals 2024");  // words in any order
+  const hit = page.locator('#finder .results a[href^="#/tournament/"]').first();
+  assert.match(await hit.innerText(), /mixed.*nationals/i);
+  const href = await hit.getAttribute("href");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((h) => location.hash === h, href);
+  assert.ok(!(await page.locator("#finder").isVisible()), "closes after choosing");
+  assert.deepEqual(page.problems, []);
+});
+
+test("an event page lists every winner and never promotes a lower division", async () => {
+  const page = await open(main.url);
+  await page.locator(".top nav a", { hasText: "Tournaments" }).click();  // the menu leads to the events
+  await page.waitForSelector("#app .series-t");
+  const menuOn = () => page.locator('.top nav a[aria-current="page"]').innerText();
+  assert.equal(await menuOn(), "Tournaments");
+  await page.locator("#app .pagehead .seg a", { hasText: "By season" }).click();
+  await page.waitForSelector("#app .tourn");
+  assert.equal(await menuOn(), "Tournaments");
+  await page.locator("#app .pagehead .seg a", { hasText: "By event" }).click();
+  await page.waitForSelector("#app .series-t");
+  assert.ok(await page.locator("#app .series-t tbody tr").count() > 50);
+  await go(page, "#/series/uni-open-indoor-nationals");
+  const rows = await page.locator("#app .winners tbody tr").allInnerTexts();
+  assert.ok(rows.length >= 10, "one row per season");
+  // a season is either missing its top division (and says so) or links to a tournament that is not a lower division
+  const names = await page.locator("#app .winners tbody .main a").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")));
+  assert.ok(names.length && names.every((n) => !/(Div|Tier) [2-9]/.test(n)), names.join("; "));
+  assert.equal(rows.filter((r) => /Not recorded/.test(r)).length, rows.length - names.length);
+  // each club's wins, finals, top threes and seasons entered can only grow in that order, and the wins add up
+  const recs = await page.locator("#app .records tbody tr").evaluateAll((trs) => trs.map((r) => [...r.cells].slice(1).map((c) => +c.textContent || 0)));
+  assert.ok(recs.length > 10 && recs.every(([w, f, t, e]) => w <= f && f <= t && t <= e && e <= rows.length), JSON.stringify(recs));
+  assert.equal(recs.reduce((n, r) => n + r[0], 0), names.length);
+  await page.locator("#app .winners tbody .main a").first().click();
+  await page.waitForSelector("#app .past");
+  assert.equal(await page.locator("#app .past-all").getAttribute("href"), "#/series/uni-open-indoor-nationals");
+  await page.keyboard.press("/");
+  await page.fill("#finder input", "indoor nationals uni");
+  assert.ok(await page.locator('#finder .results a[href^="#/series/"]').count() > 0, "events are searchable");
+  await page.keyboard.press("Escape");
+  await go(page, "#/series/no-such-event");
+  assert.match(await page.locator("#app h1").innerText(), /not found/i);
+  assert.deepEqual(page.problems, []);
+});
+
+test("filter chips are one choice at a time", async () => {
+  const page = await open(main.url);
+  await go(page, "#/tournaments?gender=open");
+  const chip = (v) => page.locator(`#app [data-seg="gender"][data-v="${v}"]`);
+  await chip("women").click();
+  await page.waitForSelector('#app [data-seg="gender"][data-v="women"][aria-pressed="true"]');  // the page has redrawn
+  assert.equal(await chip("open").getAttribute("aria-pressed"), "false");
+  await chip("women").click();
+  await page.waitForSelector('#app [data-seg="gender"][data-v=""][aria-pressed="true"]');
+  assert.doesNotMatch(new URL(page.url()).hash, /gender=/);
+  assert.deepEqual(page.problems, []);
+});
+
+test("the season slider works from the keyboard and keeps its place", async () => {
+  const page = await open(main.url);
+  const { club } = await openData("SELECT t.club_id club FROM games g JOIN teams t ON t.id = g.home_team_id GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1");
+  for (const h of ["#/tournaments", "#/stats", `#/club/${club}`]) {
+    await go(page, h);
+    await page.locator('#app [data-range="season_from"]').focus();
+    for (const n of [1, 2]) {
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction((i) => { const e = document.activeElement; return e.dataset.range === "season_from" && +e.value === i && /season_from=/.test(location.hash); }, n);
+    }
+  }
+  assert.deepEqual(page.problems, []);
+});
+
+test("Back returns to a season with the same groups open", async () => {
+  const page = await open(main.url);
+  await go(page, "#/season/2024-25");
+  const group = page.locator("#app .season-group").last();
+  assert.equal(await group.getAttribute("open"), null, "starts folded");
+  await group.locator("summary").click();
+  await page.waitForFunction(() => history.state?.folds);
+  await group.locator("tbody .main a").first().click();
+  await page.waitForFunction(() => /#\/tournament\//.test(location.hash) && !document.querySelector("#app .season-group"));
+  await page.goBack();
+  await page.waitForSelector("#app .season-group");
+  assert.notEqual(await group.getAttribute("open"), null, "group is still open");
+  assert.deepEqual(page.problems, []);
+});
+
+test("rivalries are built when opened, ranked down the columns", async () => {
+  const page = await open(main.url);
+  await go(page, "#/stats");
+  assert.equal(await page.locator("#app .duel").count(), 0, "not built until opened");
+  await page.locator("#app [data-tab]", { hasText: "Rivalries" }).click();
+  await page.waitForSelector("#app .duel");
+  const ranks = () => page.locator("#app .du-k").allInnerTexts();
+  assert.deepEqual(await ranks(), Array.from({ length: 20 }, (_, i) => String(i + 1)));
+  await page.locator('#app .tab-panel:not([hidden]) .pager-nav [data-dir="1"]').click();
+  assert.equal((await ranks())[0], "21");
+  assert.deepEqual(page.problems, []);
+});
+
+test("unknown addresses say so and offer a way out", async () => {
+  const page = await open(main.url);
+  for (const h of ["#/nope", "#/tournament/99999999", "#/club/99999999", "#/season/1066-67"]) {
+    await go(page, h);
+    assert.match(await page.locator("#app h1").innerText(), /not found/i, h);
+    assert.ok(await page.locator("#app .empty-links a").count(), h);
+  }
+  assert.deepEqual(page.problems, []);
+});
+
+test("pages fit the screen from phone to desktop", async () => {
+  const page = await open(main.url);
+  const g = await openData("SELECT home_team_id a, away_team_id b FROM games WHERE home_score IS NOT NULL AND away_score IS NOT NULL AND home_team_id != away_team_id LIMIT 1");
+  const ids = { t: (await openData("SELECT id FROM tournaments ORDER BY n_games DESC LIMIT 1")).id, r: g };
+  for (const width of [375, 430, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/clubs", "#/stats", "#/about", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
+      await go(page, h);
+      const over = await page.evaluate(() => { document.querySelectorAll("#app details").forEach((d) => { d.open = true; }); return document.documentElement.scrollWidth - document.documentElement.clientWidth; });
+      assert.ok(over <= 0, `${h} is ${over}px too wide at ${width}px`);
+    }
+  }
   assert.deepEqual(page.problems, []);
 });
 

@@ -1,6 +1,7 @@
-import { label } from "./core";
-import { STICKY, app, db, esc, nonSenior, parseHash, q, setQuery, wordMatch } from "./core";
-"use strict";
+import { STICKY, app, cap, clearHref, db, esc, head, label, one, parseHash, q, setQuery, wordMatch } from "./core";
+import { hit } from "./search";
+import { tournaments } from "./pages/home";
+import { club, team } from "./pages/clubs";
 /* Shared filter bar, row filters, sorting and DB views. */
 
 /* ---------- shared filters ---------- */
@@ -41,24 +42,16 @@ export function filterSql(query, extra: any[] = []) {
   }
   return { where: where.length ? "WHERE " + where.join(" AND ") : "", params };
 }
-/* Season links grouped by decade (2020s, 2010s...). The newest decade, or the one holding the current season, starts open; the rest fold away. */
-export function seasonPicker(seasons, current?, qs = "") {
-  const decade = (s) => Math.floor(parseInt(s, 10) / 10) * 10;
-  const groups = new Map<any, any>();
-  for (const s of seasons) { const d = decade(s); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(s); }
-  const openDecade = current ? decade(current) : Math.max(...groups.keys());
-  return `<div class="decades">${[...groups].sort((a, b) => b[0] - a[0]).map(([d, ss]) => `<details${d === openDecade ? " open" : ""}><summary>${d}s <small>${ss.length} season${ss.length === 1 ? "" : "s"}</small></summary>
-    <div class="seasons">${ss.map((s) => `<a href="#/season/${encodeURIComponent(s)}${qs}" class="${s === current ? "on" : ""}">${esc(s)}</a>`).join("")}</div></details>`).join("")}</div>`;
-}
 /* Club type filter (club / university / junior / national, or "everything but national"), shared by Clubs and Stats. */
 export function ctypeSql(query, alias) {
   const v = query.ctype || "";
   if (!v) return { sql: "", params: [] };
   return v[0] === "-" ? { sql: `COALESCE(${alias}.club_type, '') != ?`, params: [v.slice(1)] } : { sql: `${alias}.club_type = ?`, params: [v] };
 }
+export const CTYPE_KEY = ["ctype", (v) => (v === "national" ? "National teams only" : v === "-national" ? "No national teams" : cap(v))];
 export function ctypeSelect(query) {
   const o = (v, text) => `<option value="${v}"${query.ctype === v ? " selected" : ""}>${text}</option>`;
-  return `<div><label>National teams</label><select data-k="ctype" class="${query.ctype ? "on" : ""}">${o("", "Included")}${o("-national", "Excluded")}${o("national", "Only")}</select></div>`;
+  return `<div class="f-sel"><label for="f-ctype">National teams</label><select id="f-ctype" data-k="ctype" class="${query.ctype ? "on" : ""}">${o("", "Included")}${o("-national", "Excluded")}${o("national", "Only")}</select></div>`;
 }
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
@@ -69,7 +62,7 @@ function seasonSlider(vals, query) {
   const at = (s, dflt) => (s && vals.indexOf(s) >= 0 ? vals.indexOf(s) : dflt);
   const a = at(query.season_from, 0), b = at(query.season_to, n - 1);
   const data = esc(JSON.stringify(vals));
-  return `<div class="season-slider"><label>Seasons</label><div class="season-pick"><select data-pick="season_from" aria-label="From season">${vals.map((v, i) => `<option value="${esc(v)}"${i === a ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><select data-pick="season_to" aria-label="To season">${vals.map((v, i) => `<option value="${esc(v)}"${i === b ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div></div>`;
+  return `<div class="season-slider"><label>Seasons</label><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><div class="season-pick"><select data-pick="season_from" aria-label="From season">${vals.map((v, i) => `<option value="${esc(v)}"${i === a ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><span>to</span><select data-pick="season_to" aria-label="To season">${vals.map((v, i) => `<option value="${esc(v)}"${i === b ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div></div>`;
 }
 /* Keeps the thumbs in order while dragging; `moved` is the thumb being dragged, which is the only one that can need pulling back. */
 function updateSeasonSlider(moved: HTMLInputElement) {
@@ -83,43 +76,47 @@ function updateSeasonSlider(moved: HTMLInputElement) {
   slider.querySelector<HTMLSelectElement>('[data-pick="season_from"]')!.value = vals[a];
   slider.querySelector<HTMLSelectElement>('[data-pick="season_to"]')!.value = vals[b];
 }
-export function filterBar(query, { search = false, only, within, extra = "", extraActive = false, seasonRange = false }: { search?: boolean; only?: string[]; within?: any; extra?: string; extraActive?: boolean; seasonRange?: boolean } = {}) {
-  let active = extraActive ? 1 : 0;
-  let fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
+/* One labelled dropdown. options: [[value, text], ...]. */
+export const filterSelect = (key, lab, options, value) => `<div class="f-sel"><label for="f-${key}">${lab}</label><select id="f-${key}" data-k="${key}" class="${value ? "on" : ""}">${options.map(([v, t]) => `<option value="${esc(v)}"${(value || "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+/* The filter bar: search, then chips (surface, division, gender), then dropdowns. `extra` adds page-specific dropdowns; `extraKeys` are their query keys.
+   On phones everything but the search folds behind a button, with the active filters listed beside it as removable chips. */
+export function filterBar(query, { search = "", only, within, extra = "", extraKeys = [], seasonRange = false }: { search?: string; only?: string[]; within?: { sql: string; params: any[] }; extra?: string; extraKeys?: any[]; seasonRange?: boolean } = {}) {
+  const active: any[] = [];  // [query key, text]
+  const chips: any[] = [], drops: any[] = [];
+  for (const [k, lab, col] of FILTERS.filter(([k]) => !only || only.includes(k))) {
     let vals = k === "div"
       ? DIVISIONS.filter((d) => q(`SELECT 1 FROM tournaments t WHERE ${d[2]}${within ? " AND " + within.sql : ""} LIMIT 1`, within ? within.params : []).length).map((d) => d[0])
       : q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
     if (k === "season" && seasonRange) {  // range slider: ascending order, and both limits count as one active filter
-      if (query.season_from || query.season_to) active++;
-      return seasonSlider(vals, query);
+      if (query.season_from || query.season_to) active.push(["season_from,season_to", `${query.season_from || vals[0]} to ${query.season_to || vals[vals.length - 1]}`]);
+      drops.push(seasonSlider(vals, query));
+      continue;
     }
-    if (query[k]) active++;
     if (k === "season") vals.reverse();
     if (k === "gender") vals = vals.filter((v) => v !== "men");  // folded into "Open / Men"
     const text = (v) => (k === "gender" && v === "open" ? "Open / Men" : k === "div" ? DIVISIONS.find((d) => d[0] === v)?.[1] || v : label(v));
-    if (within && vals.length < 2 && !query[k]) return "";
-    if (STICKY.includes(k)) {  // chips: click to toggle, several can be on
+    if (query[k]) active.push([k, query[k].split(",").map(text).join(", ")]);
+    if (within && vals.length < 2 && !query[k]) continue;
+    if (STICKY.includes(k)) {  // chips: one at a time (an old link can still carry several)
       if (k === "pitch") vals = ["indoor", "outdoor", "beach"].filter((v) => vals.includes(v));
+      if (k === "gender") vals = ["open", "women", "mixed"].filter((v) => vals.includes(v));
       const on = (query[k] || "").split(",").filter(Boolean);
-      return `<div><label>${lab}</label><div class="seg">${[["", "All"], ...vals.map((v) => [v, text(v)])].map(([v, t]) => `<button type="button" data-seg="${k}" data-v="${esc(v)}" class="${v ? (on.includes(v) ? "on" : "") : (on.length ? "" : "on")}">${esc(t)}</button>`).join("")}</div></div>`;
-    }
-    const opts = vals.map((v) => `<option value="${esc(v)}"${query[k] === v ? " selected" : ""}>${esc(text(v))}</option>`).join("");
-    return `<div><label>${lab}</label><select data-k="${k}" class="${query[k] ? "on" : ""}"><option value="">All</option>${opts}</select></div>`;
-  }).join("");
-  const s = search ? `<div><label>Search</label><input type="search" data-k="q" placeholder="Name…" value="${esc(query.q || "")}"></div>` : "";
-  const here = "#/" + parseHash().parts.map(encodeURIComponent).join("/");
-  fields += extra;
-  const clear = Object.keys(query).some((k) => !only || only.includes(k)) ? `<a class="clear" href="${here}?clear=1">Clear filters</a>` : "";
-  if (!fields) return `<div class="filters">${s}${clear}</div>`;
-  // On phones the filters fold behind a button (CSS shows them all on wider screens); the open state survives page re-renders.
-  return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active ? ` <b>${active}</b>` : ""}</button><div class="filter-fields">${fields}${clear}</div></div>`;
+      chips.push(`<div class="f-seg"><label id="f-${k}">${lab}</label><div class="seg" role="group" aria-labelledby="f-${k}">${[["", "All"], ...vals.map((v) => [v, text(v)])].map(([v, t]) => { const sel = v ? on.includes(v) : !on.length; return `<button type="button" data-seg="${k}" data-v="${esc(v)}" class="${sel ? "on" : ""}" aria-pressed="${sel}">${esc(t)}</button>`; }).join("")}</div></div>`);
+    } else drops.push(filterSelect(k, lab, [["", "All"], ...vals.map((v) => [v, text(v)])], query[k]));
+  }
+  extraKeys.forEach(([k, name]) => { if (query[k]) active.push([k, name(query[k])]); });
+  const s = search ? `<div class="f-search"><label for="f-q">Search</label><input id="f-q" type="search" data-k="q" placeholder="${esc(search)}" value="${esc(query.q || "")}" autocomplete="off"></div>` : "";
+  const fields = chips.join("") + drops.join("") + extra;
+  const clear = active.length || query.q ? `<a class="clear" href="${clearHref()}">Clear filters</a>` : "";
+  if (!fields) return s ? `<div class="filters">${s}${clear}</div>` : "";
+  return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active.length ? ` <b>${active.length}</b>` : ""}</button>${active.length ? `<div class="active-f">${active.map(([k, t]) => `<button type="button" data-unset="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}<i aria-hidden="true">×</i></button>`).join("")}</div>` : ""}<div class="filter-fields">${fields}${clear}</div></div>`;
 }
 /* Long tables get a "Filter rows…" box that hides rows not containing the text, except on pages that already have a filter bar. */
 export function addRowFilters() {
-  if (app.querySelector(".filters")) return;  // the page already has a filter bar (and maybe its own search box)
-  app.querySelectorAll("table").forEach((tb) => {
+  if (app.querySelector<HTMLElement>(".filters")) return;  // the page already has a filter bar (and maybe its own search box)
+  app.querySelectorAll<HTMLTableElement>("table:not([data-nofilter])").forEach((tb) => {
     const rows = [...tb.tBodies[0]?.rows || []];
-    if (rows.length < 8 || tb.classList.contains("xtab") || tb.closest(".tabs") || tb.previousElementSibling?.classList.contains("rowfilter")) return;
+    if (rows.length <= 20 || tb.classList.contains("xtab") || tb.closest(".tabs") || tb.previousElementSibling?.classList.contains("rowfilter")) return;
     const box = document.createElement("div");
     box.className = "rowfilter";
     box.innerHTML = `<input type="search" placeholder="Filter rows… (${rows.length})" aria-label="Filter rows">`;
@@ -128,7 +125,7 @@ export function addRowFilters() {
       const t = input.value.trim().toLowerCase();
       let shown = 0;
       tb.closest(".collapsible")?.classList.toggle("filtering", !!t);
-      rows.forEach((r) => { const hit = !t || wordMatch(r.innerText, t); r.hidden = !hit; if (hit) shown++; });
+      rows.forEach((r) => { const hit = !t || wordMatch(r.textContent, t); r.hidden = !hit; if (hit) shown++; });
       input.placeholder = `Filter rows… (${t ? shown + " of " : ""}${rows.length})`;
     });
     tb.before(box);
@@ -137,12 +134,14 @@ export function addRowFilters() {
 /* Click a column title to sort a table by it (again to reverse). Tables that already sort through the URL (their titles are links) and the grid-style cross tables are left alone. */
 export function addSorting() {
   const num = (t) => { const m = /^[+\-\u2212]?\s*\d[\d,]*(?:\.\d+)?/.exec(t); return m ? parseFloat(m[0].replace(/[,\s]/g, "").replace("\u2212", "-")) : null; };
-  app.querySelectorAll("table").forEach((tb) => {
+  app.querySelectorAll<HTMLTableElement>("table").forEach((tb) => {
     const head = tb.tHead?.rows[0], body = tb.tBodies[0];
-    if (!head || !body || body.rows.length < 2 || tb.classList.contains("xtab") || head.querySelector("a")) return;
+    if (!head || !body || body.rows.length < 2 || tb.classList.contains("xtab") || head.querySelector<HTMLElement>("a")) return;
     [...head.cells].forEach((th, ci) => {
       if (!th.textContent.trim()) return;
       th.classList.add("sortable");
+      th.tabIndex = 0;
+      th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); th.click(); } });
       th.addEventListener("click", () => {
         const rows = [...body.rows], vals = new Map(rows.map((r) => [r, (r.cells[ci]?.innerText || "").trim()]));
         const numeric = rows.filter((r) => num(vals.get(r)) != null).length > rows.length / 2;
@@ -150,21 +149,22 @@ export function addSorting() {
         const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v!.toLowerCase(); };
         rows.sort((a, b) => { const x = key(a), y = key(b); const c = numeric ? (x === y ? 0 : x < y ? -1 : 1) : String(x).localeCompare(String(y), undefined, { numeric: true }); return dir === "asc" ? c : -c; });
         rows.forEach((r) => body.appendChild(r));
-        if (tb.closest(".latest")) rows.forEach((r, i) => r.classList.toggle("more", i >= 5));  // keep the "show more" cut-off at the top five
-        [...head.cells].forEach((c) => { delete c.dataset.dir; c.classList.remove("asc", "desc"); });
-        th.dataset.dir = dir; th.classList.add(dir);
+        [...head.cells].forEach((c) => { delete c.dataset.dir; c.removeAttribute("aria-sort"); c.classList.remove("asc", "desc"); });
+        th.dataset.dir = dir; th.classList.add(dir); th.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
+        tb.closest(".pager")?.dispatchEvent(new Event("resort"));  // back to page one of the new order
       });
     });
   });
 }
 let refocusSearch = false, filtersOpen = false;
 export function bindFilters() {
-  app.querySelectorAll(".filter-toggle").forEach((b) => b.addEventListener("click", () => {
+  app.querySelectorAll<HTMLElement>(".filter-toggle").forEach((b) => b.addEventListener("click", () => {
     filtersOpen = !filtersOpen;
-    app.querySelectorAll(".filters").forEach((f) => f.classList.toggle("open", filtersOpen));
-    app.querySelectorAll(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", String(filtersOpen)));
+    app.querySelectorAll<HTMLElement>(".filters").forEach((f) => f.classList.toggle("open", filtersOpen));
+    app.querySelectorAll<HTMLElement>(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", String(filtersOpen)));
   }));
-  app.querySelectorAll<HTMLInputElement>(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
+  app.querySelectorAll<HTMLElement>("[data-unset]").forEach((b) => b.addEventListener("click", () => setQuery(b.dataset.unset, "")));
+  app.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
   app.querySelectorAll<HTMLInputElement>(".season-slider input[data-range]").forEach((el) => {
     el.addEventListener("input", () => updateSeasonSlider(el));
     el.addEventListener("change", () => {
@@ -177,8 +177,8 @@ export function bindFilters() {
   // The dropdowns set the same two limits as the thumbs, for entering an exact season.
   app.querySelectorAll<HTMLSelectElement>(".season-slider select[data-pick]").forEach((sel) => {
     sel.addEventListener("change", () => {
-      const k = sel.dataset.pick!;
-      const thumb = sel.closest(".season-slider")!.querySelector<HTMLInputElement>(`input[data-range="${k}"]`)!, vals = JSON.parse(thumb.dataset.vals!);
+      const slider = sel.closest(".season-slider")!, k = sel.dataset.pick;
+      const thumb = slider.querySelector<HTMLInputElement>(`input[data-range="${k}"]`)!, vals = JSON.parse(thumb.dataset.vals!);
       thumb.value = vals.indexOf(sel.value);
       updateSeasonSlider(thumb);
       const i = +thumb.value, atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;
@@ -189,28 +189,36 @@ export function bindFilters() {
   const box = app.querySelector<HTMLInputElement>('.filters input[data-k="q"]');
   if (box) {
     if (refocusSearch) { refocusSearch = false; box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
-    let timer;
-    box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { refocusSearch = true; setQuery("q", box.value.trim()); }, 250); });
+    let timer: number | undefined;
+    box.addEventListener("input", () => { clearTimeout(timer); timer = window.setTimeout(() => { refocusSearch = true; setQuery("q", box.value.trim()); }, 250); });
   }
   app.querySelectorAll<HTMLElement>("[data-seg]").forEach((el) => el.addEventListener("click", () => {
+    // One at a time: picking a chip replaces the last one, and picking it again goes back to All.
     const k = el.dataset.seg!, v = el.dataset.v;
-    if (!v) return setQuery(k, "");
-    const cur = (parseHash().query[k] || "").split(",").filter(Boolean);
-    setQuery(k, (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).join(","));
+    setQuery(k, parseHash().query[k] === v ? "" : v);
   }));
 }
 
-/* Temp views: per-team result rows (scored games only), club-level rows, and one champion per tournament. */
+/* Temp tables, built once when the database loads: per-team result rows (scored games only), club-level rows, every
+   (tournament, team) entry, and one champion per tournament. As views they were rebuilt by every query, which made
+   pages that run many queries (club, team) slow to redraw. */
 export function createViews() {
+  db.run("CREATE INDEX IF NOT EXISTS ix_web_standings_champion ON standings (tournament_id, rank)");
   const ok = "g.home_score IS NOT NULL AND g.away_score IS NOT NULL AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL AND g.home_team_id != g.away_team_id";
-  db.run(`CREATE TEMP VIEW results AS
+  db.run(`CREATE TEMP TABLE results AS
     SELECT g.tournament_id, g.stage, g.home_team_id team_id, g.away_team_id opp_id, g.home_score pf, g.away_score pa FROM games g WHERE ${ok}
     UNION ALL
     SELECT g.tournament_id, g.stage, g.away_team_id, g.home_team_id, g.away_score, g.home_score FROM games g WHERE ${ok}`);
-  db.run(`CREATE TEMP VIEW club_results AS
+  db.run(`CREATE TEMP TABLE club_results AS
     SELECT r.*, t.club_id, o.club_id opp_club_id FROM results r JOIN teams t ON t.id = r.team_id JOIN teams o ON o.id = r.opp_id`);
-  db.run(`CREATE TEMP VIEW champions AS
+  db.run(`CREATE TEMP TABLE champions AS
     SELECT s.tournament_id, tm.id team_id, tm.name team, tm.club_id, tm.gender, tm.age_category FROM standings s JOIN teams tm ON tm.id = s.team_id
     WHERE s.rank = 1 AND s.rowid = (SELECT MIN(s2.rowid) FROM standings s2 WHERE s2.tournament_id = s.tournament_id AND s2.rank = 1)`);
+  // every (tournament, team) pair that has games or a standing (older events are standings-only)
+  db.run("CREATE TEMP TABLE entries AS SELECT tournament_id, team_id FROM results UNION SELECT tournament_id, team_id FROM standings");
+  for (const [table, cols] of [["results", "team_id, tournament_id"], ["results", "tournament_id"], ["club_results", "club_id"], ["entries", "team_id"], ["entries", "tournament_id"],
+    ["champions", "tournament_id"], ["teams", "club_id"], ["standings", "tournament_id, team_id"], ["standings", "team_id"]]) {
+    db.run(`CREATE INDEX IF NOT EXISTS ix_web_${table}_${cols.replace(/\W+/g, "_")} ON ${table} (${cols})`);
+  }
 }
 export const CHAMP_SQL = `(SELECT team FROM champions c WHERE c.tournament_id = t.id) champ, (SELECT club_id FROM champions c WHERE c.tournament_id = t.id) champ_club, (SELECT gender FROM champions c WHERE c.tournament_id = t.id) champ_g, (SELECT age_category FROM champions c WHERE c.tournament_id = t.id) champ_a`;
