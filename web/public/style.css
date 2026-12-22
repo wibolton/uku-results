@@ -500,6 +500,12 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   th { letter-spacing: .06em; font-size: 12px; }
   .season-t .wl { display: none; }
   .season-t th:nth-child(7), .season-t td:nth-child(7) { display: none; }
+  /* season table (By season, clubs and teams): keep the season on one line and drop the bar and GD so the rest fit */
+  .season-tbl td, .season-tbl th { padding-left: 4px; padding-right: 4px; }
+  .season-tbl td:first-child, .season-tbl th:first-child { padding-left: 0; white-space: nowrap; }
+  .season-tbl td:first-child { font-size: 14px; }
+  .season-tbl .wl { display: none; }
+  .season-tbl th:last-child, .season-tbl td:last-child { display: none; }
   .latest tr.more, .collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
   .latest.open tr.more { display: flex; }
 }
