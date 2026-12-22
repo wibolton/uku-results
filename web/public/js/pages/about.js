@@ -29,7 +29,7 @@ function about() {
     <div class="sec about-grid"><div class="about">
       <p>This site is an attempt to bring together every UK Ultimate tournament result we could find in one place: <b>${fmt(n.t)} tournaments</b>, <b>${fmt(n.g)} games</b>, <b>${fmt(n.c)} clubs</b> and <b>${fmt(n.tm)} teams</b>, from ${n.y0} to ${n.y1}.</p>
       <h2>Where it comes from</h2>
-      <p>All of it comes from the tournament spreadsheets published by UK Ultimate over the years. Those sheets were never designed to be combined. Every organiser laid theirs out differently, team names were typed by hand, and a lot of older material is incomplete or has disappeared altogether. The data here was in quite a bad state when we started, and what you see is the result of a lot of tidying: our best effort, not a perfect record.</p>
+      <p>All of it comes from the tournament spreadsheets published by UK Ultimate over the years. Each event was recorded on its own sheet, so layouts vary from one to the next, team names were entered by hand, and some older material is incomplete or no longer available. We've brought it all into one consistent format, and what you see is our best effort, not a perfect record.</p>
       <h2>What we did to it</h2>
       <ul>
         <li>Read the results out of each spreadsheet with a mix of automatic extraction and manual checking.</li>
