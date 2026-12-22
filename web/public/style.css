@@ -313,6 +313,8 @@ h3.mini small { text-transform: none; letter-spacing: 0; font-weight: 400; margi
 table.games td.mb { width: 70px; padding-left: 0; }
 .xtab th a { color: inherit; }
 .xtab tbody th { text-align: left; max-width: 140px; }
+/* team names stay visible while the grid scrolls sideways */
+.xtab tbody th, .xtab thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: 4px 0 6px -4px rgba(14,22,38,.18); }
 .lolli-row { grid-template-columns: minmax(120px, 230px) 1fr 140px; }
 
 /* stats: tabbed sections show one list at a time */
