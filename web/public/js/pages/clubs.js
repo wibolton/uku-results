@@ -38,6 +38,12 @@ function clubs({ query }) {
   bindFilters();
 }
 
+/* Win / draw / loss bar for one pairing, scaled against the largest pairing shown (max = its games). */
+const vsBar = (p, max) => {
+  const d = p.g - p.w - p.l;
+  const seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
+  return `<div class="vs-bar" style="width:${(p.g / max) * 100}%">${seg(p.w, CC.win)}${seg(d, CC.silver)}${seg(p.l, CC.loss)}</div>`;
+};
 function club({ parts, query }) {
   const id = +parts[1];
   const c = one("SELECT * FROM clubs WHERE id = ?", [id]);
@@ -61,9 +67,10 @@ function club({ parts, query }) {
   const pairs = q(`SELECT tm.id tid, tm.name tname, o.id oid, o.name oname, o.club_id ocid, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l
       FROM results r JOIN teams tm ON tm.id = r.team_id JOIN teams o ON o.id = r.opp_id JOIN tournaments t ON t.id = r.tournament_id
       WHERE tm.club_id = ? AND o.club_id != tm.club_id ${cond} GROUP BY tm.id, o.id ORDER BY g DESC`, [id, ...fp]);
+  const maxG = Math.max(...pairs.map((p) => p.g), 1);
   const vsSec = pairs.length && opps.length ? `<section class="sec"><h2>Head to head by team</h2>${opps.map((o) => {
       const ps = pairs.filter((p) => p.ocid === o.id);
-      return ps.length ? `<details class="vs-group"><summary>${esc(o.name)} <span class="dim">${ps.length} ${ps.length === 1 ? "pairing" : "pairings"}</span></summary><ul class="vs-list">${ps.map((p) => `<li><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></li>`).join("")}</ul></details>` : "";
+      return ps.length ? `<details class="vs-group"><summary>${esc(o.name)}</summary><ul class="vs-list">${ps.map((p) => `<li><div class="vs-main"><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></div>${vsBar(p, maxG)}</li>`).join("")}</ul></details>` : "";
     }).join("")}</section>` : "";
   const bySeason = seasonRows("tm.club_id", id, cond, fp, false);
   const strip = `<div class="strip">
