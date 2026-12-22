@@ -58,6 +58,13 @@ function club({ parts, query }) {
       WHERE tm.club_id = ? ${cond} GROUP BY t.id, tm.id ORDER BY t.year DESC, t.name`, [id, ...fp]);
   const opps = q(`SELECT oc.id, oc.name, COUNT(*) g, SUM(pf > pa) w, SUM(pf < pa) l FROM club_results r
       JOIN clubs oc ON oc.id = r.opp_club_id JOIN tournaments t ON t.id = r.tournament_id WHERE r.club_id = ? AND r.opp_club_id != r.club_id ${cond} GROUP BY oc.id ORDER BY g DESC LIMIT 15`, [id, ...fp]);
+  const pairs = q(`SELECT tm.id tid, tm.name tname, o.id oid, o.name oname, o.club_id ocid, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l
+      FROM results r JOIN teams tm ON tm.id = r.team_id JOIN teams o ON o.id = r.opp_id JOIN tournaments t ON t.id = r.tournament_id
+      WHERE tm.club_id = ? AND o.club_id != tm.club_id ${cond} GROUP BY tm.id, o.id ORDER BY g DESC`, [id, ...fp]);
+  const vsSec = pairs.length && opps.length ? `<section class="sec"><h2>Head to head by team</h2>${opps.map((o) => {
+      const ps = pairs.filter((p) => p.ocid === o.id);
+      return ps.length ? `<h3 class="mini">${L.club(o.id, o.name)}</h3><ul class="vs-list">${ps.map((p) => `<li><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></li>`).join("")}</ul>` : "";
+    }).join("")}</section>` : "";
   const bySeason = seasonRows("tm.club_id", id, cond, fp, false);
   const strip = `<div class="strip">
       <div><b><span class="w">${fmt(total.w)}</span>–<span class="d">${fmt(total.d)}</span>–<span class="l">${fmt(total.l)}</span></b><span>W–D–L${total.g ? ` · ${pct(total.w / total.g)} wins` : ""}</span></div>
@@ -73,7 +80,7 @@ function club({ parts, query }) {
     + `<section class="sec"><h2>Tournament history</h2>${collapseOpen(history.length)}<table class="hist"><thead><tr><th>Season</th><th>Tournament</th><th>Team</th><th class="n">Place</th><th class="n">W–L</th></tr></thead><tbody>
       ${history.map((h) => `<tr><td>${L.season(h.season)}</td><td class="team">${L.t(h.id, h.name)}</td><td class="team">${L.teamPage(h.team_id, h.team, h.tg, h.ta)}</td><td class="n rk"><span class="${h.rank && h.rank <= 3 ? "p" + h.rank : ""}">${h.rank ? ordinal(h.rank) : "–"}</span></td><td class="n num">${h.g ? `${h.w || 0}–${h.l || 0}` : "–"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No results recorded${cond ? " for these filters" : ""}.</td></tr>'}</tbody></table>${collapseClose(history.length)}</section>
     ${opps.length ? `<section class="sec"><h2>Most-played opponents</h2>${opponentBars(opps.map((o) => ({ ...o, label: L.club(o.id, o.name) })))}${tableToggle(`<table><thead><tr><th>Opponent</th><th class="n">Games</th><th class="n">W–L</th><th class="n"></th></tr></thead><tbody>
-      ${opps.map((o) => `<tr><td class="team">${L.club(o.id, o.name)}</td><td class="n num">${o.g}</td><td class="n num">${o.w}–${o.l}</td><td class="n"><span class="wl"><i style="width:${(o.w / o.g) * 100}%"></i></span></td></tr>`).join("")}</tbody></table>`)}</section>` : ""}`;
+      ${opps.map((o) => `<tr><td class="team">${L.club(o.id, o.name)}</td><td class="n num">${o.g}</td><td class="n num">${o.w}–${o.l}</td><td class="n"><span class="wl"><i style="width:${(o.w / o.g) * 100}%"></i></span></td></tr>`).join("")}</tbody></table>`)}</section>` : ""}${vsSec}`;
   bindFilters();
 }
 
