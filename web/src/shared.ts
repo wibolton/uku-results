@@ -167,8 +167,23 @@ export function duelRow({ label: lab, w, d, l, g, max, sides = false, rank = 0, 
 }
 export const withDraws = (r) => ({ ...r, w: r.w || 0, l: r.l || 0, d: r.g - (r.w || 0) - (r.l || 0) });
 export const h2hLink = (a, b, an, bn) => `<a class="btn-s" href="#/h2h/${a}/${b}" aria-label="Head to head: ${esc(an)} v ${esc(bn)}">H2H</a>`;
+/* Teams whose club fields more than one gender or age group, where a name like "Warwick 1" alone is ambiguous. Read once. */
+let ambiguous: Map<number, { gender: string; age: string }> | null = null;
+const ambiguousTeams = () => {
+  if (ambiguous) return ambiguous;
+  const key = (t) => `${gKey(t.gender)}|${t.age_category || "senior"}`;
+  const teams = q("SELECT id, club_id, gender, age_category FROM teams"), kinds = new Map<number, Set<string>>();
+  teams.forEach((t) => kinds.set(t.club_id, (kinds.get(t.club_id) || new Set<string>()).add(key(t))));
+  return (ambiguous = new Map(teams.filter((t) => kinds.get(t.club_id)!.size > 1).map((t) => [t.id, { gender: t.gender, age: t.age_category }])));
+};
+/* "A v B" with gender and age tags on ambiguous names; a tag both sides share is shown once, at the end. */
+const pairLabel = (p) => {
+  const tag = (id) => { const t = ambiguousTeams().get(id); return t ? sect(t.gender, t.age) : ""; };
+  const a = tag(p.tid), b = tag(p.oid);
+  return `${esc(p.tname)}${a === b ? "" : a} <i class="v">v</i> ${esc(p.oname)}${b}`;
+};
 /* Team-against-team pairings inside a club pairing. p: { tid, tname, oid, oname, g, w, l } */
-export const pairList = (pairs, sides = false) => { const max = Math.max(...pairs.map((p) => p.g), 1); return `<div class="pairs">${pairs.map((p) => duelRow({ ...withDraws(p), sides, max, label: `${esc(p.tname)} <i class="v">v</i> ${esc(p.oname)}`, action: h2hLink(p.tid, p.oid, p.tname, p.oname) })).join("")}</div>`; };
+export const pairList = (pairs, sides = false) => { const max = Math.max(...pairs.map((p) => p.g), 1); return `<div class="pairs">${pairs.map((p) => duelRow({ ...withDraws(p), sides, max, label: pairLabel(p), action: h2hLink(p.tid, p.oid, p.tname, p.oname) })).join("")}</div>`; };
 export const recordLegend = '<p class="note key"><i class="w"></i>Won<i class="d"></i>Drawn<i class="l"></i>Lost</p>';
 
 /* Finishing position per tournament over time (rank 1 at the top). `history` rows need season, rank, field, id, name, tg. */
