@@ -12,7 +12,7 @@ function home({ query }) {
   app.innerHTML = `
     <div class="head"><div class="head-in hero">
       <h1>UK Ultimate <em>results</em></h1>
-      <p>Every tournament, standing and score we can find, ${c.y0} to ${c.y1}. Explore by club, season and division.${updatedNote()}</p>
+      <p>Results, standings and scores from UK Ultimate tournaments, ${c.y0} to ${c.y1}. Browse by club, season or division.${updatedNote()}</p>
       <div class="searchbox"><input type="search" id="gs" placeholder="Search clubs and tournaments" autocomplete="off"><div id="sr" class="results" hidden></div></div>
       <div class="figures"><div><b>${fmt(c.t)}</b><span>Tournaments</span></div><div><b>${fmt(c.g)}</b><span>Games</span></div><div><b>${fmt(c.c)}</b><span>Clubs</span></div><div><b>${fmt(c.goals)}</b><span>Goals</span></div></div>
     </div></div>
