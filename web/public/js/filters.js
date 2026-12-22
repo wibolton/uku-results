@@ -5,16 +5,29 @@
 const FILTERS = [
   ["pitch", "Surface", "t.pitch_type"],
   ["season", "Season", "t.season"],
-  ["category", "Competition", "t.category"],
+  ["div", "Division", null],
   ["gender", "Gender", "t.gender"],
-  ["age", "Team age", "t.age_category"],
   ["tier", "Tier", "t.tier"],
   ["type", "Event type", "t.tournament_type"],
+];
+/* Division = competition and team age in one: club (senior), university, masters, and the junior age groups. */
+const DIVISIONS = [
+  ["club", "Club", "t.category = 'club' AND COALESCE(t.age_category, 'senior') = 'senior'"],
+  ["university", "University", "t.category = 'university'"],
+  ["masters", "Masters", "t.age_category = 'masters'"],
+  ["U14", "U14", "t.age_category = 'U14'"],
+  ["U17", "U17", "t.age_category = 'U17'"],
+  ["U20", "U20", "t.age_category = 'U20'"],
 ];
 function filterSql(query, extra = []) {
   const where = [...extra], params = [];
   for (const [k, , col] of FILTERS) {
     if (!query[k]) continue;
+    if (k === "div") {
+      const conds = DIVISIONS.filter(([v]) => query.div.split(",").includes(v)).map((d) => d[2]);
+      where.push(conds.length ? `(${conds.join(" OR ")})` : "0");
+      continue;
+    }
     if (STICKY.includes(k)) {  // multi-select: comma-separated values, any of them
       let vals = query[k].split(",").filter(Boolean);
       if (k === "gender" && vals.includes("open") && !vals.includes("men")) vals.push("men"); // open + men grouped when filtering
@@ -45,11 +58,15 @@ function ctypeSelect(query) {
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
 function filterBar(query, { search = false, only, within } = {}) {
+  let active = 0;
   const fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
-    let vals = q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
+    let vals = k === "div"
+      ? DIVISIONS.filter((d) => q(`SELECT 1 FROM tournaments t WHERE ${d[2]}${within ? " AND " + within.sql : ""} LIMIT 1`, within ? within.params : []).length).map((d) => d[0])
+      : q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
+    if (query[k]) active++;
     if (k === "season") vals.reverse();
     if (k === "gender") vals = vals.filter((v) => v !== "men");  // folded into "Open / Men"
-    const text = (v) => (k === "gender" && v === "open" ? "Open / Men" : k === "age" ? nonSenior(v) || "Senior" : label(v));
+    const text = (v) => (k === "gender" && v === "open" ? "Open / Men" : k === "div" ? DIVISIONS.find((d) => d[0] === v)?.[1] || v : label(v));
     if (within && vals.length < 2 && !query[k]) return "";
     if (STICKY.includes(k)) {  // chips: click to toggle, several can be on
       if (k === "pitch") vals = ["indoor", "outdoor", "beach"].filter((v) => vals.includes(v));
@@ -61,7 +78,10 @@ function filterBar(query, { search = false, only, within } = {}) {
   }).join("");
   const s = search ? `<div><label>Search</label><input type="search" data-k="q" placeholder="Name…" value="${esc(query.q || "")}"></div>` : "";
   const here = "#/" + parseHash().parts.map(encodeURIComponent).join("/");
-  return `<div class="filters">${s}${fields}${Object.keys(query).some((k) => !only || only.includes(k)) ? `<a class="clear" href="${here}?clear=1">Clear filters</a>` : ""}</div>`;
+  const clear = Object.keys(query).some((k) => !only || only.includes(k)) ? `<a class="clear" href="${here}?clear=1">Clear filters</a>` : "";
+  if (!fields) return `<div class="filters">${s}${clear}</div>`;
+  // On phones the filters fold behind a button (CSS shows them all on wider screens); the open state survives page re-renders.
+  return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active ? ` <b>${active}</b>` : ""}</button><div class="filter-fields">${fields}${clear}</div></div>`;
 }
 /* Every table with many rows gets a "Filter rows…" box that hides rows not containing the text. */
 function addRowFilters() {
@@ -106,8 +126,13 @@ function addSorting() {
     });
   });
 }
-let refocusSearch = false;
+let refocusSearch = false, filtersOpen = false;
 function bindFilters() {
+  app.querySelectorAll(".filter-toggle").forEach((b) => b.addEventListener("click", () => {
+    filtersOpen = !filtersOpen;
+    app.querySelectorAll(".filters").forEach((f) => f.classList.toggle("open", filtersOpen));
+    app.querySelectorAll(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", filtersOpen));
+  }));
   app.querySelectorAll(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
   // Search boxes apply as you type (after a short pause); the page re-renders, so the cursor is put back afterwards.
   const box = app.querySelector('.filters input[data-k="q"]');

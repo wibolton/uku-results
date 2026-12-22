@@ -57,12 +57,21 @@ const wordMatch = (text, t) => { const e = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 
 function parseHash() {
   const [path, qs] = (location.hash.slice(1) || "/").split("?");
-  return { parts: path.split("/").filter(Boolean).map(decodeURIComponent), query: Object.fromEntries(new URLSearchParams(qs || "")) };
+  return { parts: path.split("/").filter(Boolean).map(decodeURIComponent), query: legacyDivision(Object.fromEntries(new URLSearchParams(qs || ""))) };
 }
-/* Surface / category / gender / age filters stick as you move between pages; "Clear filters" wipes them. */
-const STICKY = ["pitch", "category", "gender", "age"];
+/* Old links used separate ?category= and ?age= filters; they are now one ?div= (Division) filter. */
+function legacyDivision(query) {
+  if (!("category" in query) && !("age" in query)) return query;
+  const { category, age, ...rest } = query;
+  const map = { club: "club,masters", university: "university", junior: "U14,U17,U20", senior: "club,university" };
+  const vals = (age || category || "").split(",").flatMap((v) => (age ? (map[v] ? map[v].split(",") : [v]) : (map[v] || v).split(","))).filter(Boolean);
+  if (vals.length && !rest.div) rest.div = [...new Set(vals)].join(",");
+  return rest;
+}
+/* Surface / division / gender filters stick as you move between pages; "Clear filters" wipes them. */
+const STICKY = ["pitch", "div", "gender"];
 const FILTER_PAGES = ["", "tournaments", "season", "seasons", "clubs", "stats"];
-const loadSticky = () => { try { return JSON.parse(localStorage.getItem("uku-filters") || "{}"); } catch { return {}; } };
+const loadSticky = () => { try { return legacyDivision(JSON.parse(localStorage.getItem("uku-filters") || "{}")); } catch { return {}; } };
 const saveSticky = (query) => { try { localStorage.setItem("uku-filters", JSON.stringify(Object.fromEntries(STICKY.filter((k) => query[k]).map((k) => [k, query[k]])))); } catch {} };
 let userSet = false;
 function setQuery(key, value) {
