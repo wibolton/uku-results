@@ -86,7 +86,7 @@ function seasonTimeline(rowsAsc) {
   return winLineChart(items, { sw: 34, h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals" })
     + `<p class="note">Line: win % per season. Bars underneath: events entered. Gaps are seasons with no game scores.</p>`;
 }
-const seasonTable = (rows) => `<table><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">GD</th></tr></thead><tbody>
+const seasonTable = (rows) => `<table class="season-tbl"><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n">GD</th></tr></thead><tbody>
   ${rows.map((x) => `<tr><td>${L.season(x.season)}</td>${med(x.gold, "medal g")}${med(x.silver, "medal s")}${med(x.bronze, "medal b")}<td class="n num dim">${x.g || "–"}</td><td class="n num">${x.g ? `${x.w}–${x.l}` : "–"}</td><td class="n num">${x.g ? `${pct(x.w / x.g)}<span class="wl"><i style="width:${(x.w / x.g) * 100}%"></i></span>` : "–"}</td><td class="n num">${x.g ? gd(x.gd) : "–"}</td></tr>`).join("")}</tbody></table>`;
 function recordTable(query, extraWhere = [], extraParams = [], { limit = 40, minGames = 5 } = {}) {
   const f = filterSql(query, extraWhere);

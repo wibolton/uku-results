@@ -260,6 +260,10 @@ table.tourn td.tag { white-space: normal; min-width: 150px; }
 
 /* ---- charts ---- */
 .chart-wrap { overflow-x: auto; margin: 10px 0 4px; }
+/* y-axis gutter that stays fixed while the plot scrolls sideways */
+.chart-sticky { display: flex; align-items: stretch; margin: 10px 0 4px; }
+.chart-sticky > .chart-axis { flex: none; background: var(--paper); }
+.chart-sticky > .chart-wrap { flex: 1 1 auto; min-width: 0; margin: 0; }
 .chart { display: block; max-width: none; }
 .chart text { font: 12px var(--text); fill: var(--muted); }
 .chart text.ink { fill: var(--ink); font-weight: 600; }
@@ -313,6 +317,8 @@ h3.mini small { text-transform: none; letter-spacing: 0; font-weight: 400; margi
 table.games td.mb { width: 70px; padding-left: 0; }
 .xtab th a { color: inherit; }
 .xtab tbody th { text-align: left; max-width: 140px; }
+/* team names stay visible while the grid scrolls sideways */
+.xtab tbody th, .xtab thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: 4px 0 6px -4px rgba(14,22,38,.18); }
 .lolli-row { grid-template-columns: minmax(120px, 230px) 1fr 140px; }
 
 /* stats: tabbed sections show one list at a time */
@@ -471,6 +477,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   table.tourn td.t-n { position: absolute; right: 0; }
   table.tourn tr { position: relative; }
   table.tourn td.t-n .dim { display: none; }
+  /* the grey category line (Club · Mixed · Indoor…) repeats what the tournament name already says */
+  table.tourn td.t-div { display: none; }
   table.tourn td.t-n:not(:empty)::after { content: " teams"; font: 500 12px var(--text); color: var(--muted); }
   table.tourn td.t-n { font-size: 15px; top: 13px; right: 0; }
 
@@ -496,6 +504,12 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   th { letter-spacing: .06em; font-size: 12px; }
   .season-t .wl { display: none; }
   .season-t th:nth-child(7), .season-t td:nth-child(7) { display: none; }
+  /* season table (By season, clubs and teams): keep the season on one line and drop the bar and GD so the rest fit */
+  .season-tbl td, .season-tbl th { padding-left: 4px; padding-right: 4px; }
+  .season-tbl td:first-child, .season-tbl th:first-child { padding-left: 0; white-space: nowrap; }
+  .season-tbl td:first-child { font-size: 14px; }
+  .season-tbl .wl { display: none; }
+  .season-tbl th:last-child, .season-tbl td:last-child { display: none; }
   .latest tr.more, .collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
   .latest.open tr.more { display: flex; }
 }
