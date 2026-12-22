@@ -260,6 +260,10 @@ table.tourn td.tag { white-space: normal; min-width: 150px; }
 
 /* ---- charts ---- */
 .chart-wrap { overflow-x: auto; margin: 10px 0 4px; }
+/* y-axis gutter that stays fixed while the plot scrolls sideways */
+.chart-sticky { display: flex; align-items: stretch; margin: 10px 0 4px; }
+.chart-sticky > .chart-axis { flex: none; background: var(--paper); }
+.chart-sticky > .chart-wrap { flex: 1 1 auto; min-width: 0; margin: 0; }
 .chart { display: block; max-width: none; }
 .chart text { font: 12px var(--text); fill: var(--muted); }
 .chart text.ink { fill: var(--ink); font-weight: 600; }

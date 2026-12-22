@@ -156,9 +156,10 @@ function winLineChart(items, o = {}) {
   const y = (v) => base + h - (v / 100) * h;
   const maxE = niceMax(Math.max(...items.map((i) => i.events || 0), 1));
   const bw = Math.min(24, sw - 6), every = Math.max(1, Math.ceil(46 / sw));
-  let g = "";
-  [0, 50, 100].forEach((v) => { g += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${CC.rule}"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`; });
-  g += `<line x1="${left}" x2="${W - right}" y1="${barBase}" y2="${barBase}" stroke="${CC.rule}"/><text x="${left - 6}" y="${barBase + 4}" text-anchor="end">0</text><text x="${left - 6}" y="${barTop + 4}" text-anchor="end">${maxE}</text>`;
+  let g = "", ax = "";  // ax: y-axis labels, drawn in a fixed gutter so they stay put when the plot scrolls
+  [0, 50, 100].forEach((v) => { g += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${CC.rule}"/>`; ax += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`; });
+  g += `<line x1="${left}" x2="${W - right}" y1="${barBase}" y2="${barBase}" stroke="${CC.rule}"/>`;
+  ax += `<text x="${left - 6}" y="${barBase + 4}" text-anchor="end">0</text><text x="${left - 6}" y="${barTop + 4}" text-anchor="end">${maxE}</text>`;
   if (o.ref) g += `<line x1="${left}" x2="${W - right}" y1="${y(o.ref.value)}" y2="${y(o.ref.value)}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
   let seg = [];
   const flush = () => { if (seg.length > 1) g += `<polyline points="${seg.join(" ")}" fill="none" stroke="${CC.navy}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; seg = []; };
@@ -172,8 +173,9 @@ function winLineChart(items, o = {}) {
     medalRows.forEach(([k], ri) => { const n = it.medals?.[k] || 0; if (n) g += `<circle cx="${cx}" cy="${barBase + labelH + ri * 20 + 8}" r="8" fill="${CC[k === "g" ? "gold" : k === "s" ? "silver" : "bronze"]}" stroke="${CC.paper}" stroke-width="2"/><text x="${cx}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="middle" class="on-medal">${n}</text>`; });
     g += `<rect x="${left + i * sw}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [it.label])}/>`;
   });
-  medalRows.forEach(([, lab], ri) => { g += `<text x="${left - 6}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="end">${lab}</text>`; });
-  return `<div class="chart-wrap"><svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${chEsc(o.aria || "Chart")}">${g}</svg></div>`;
+  medalRows.forEach(([, lab], ri) => { ax += `<text x="${left - 6}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="end">${lab}</text>`; });
+  const label = chEsc(o.aria || "Chart");
+  return `<div class="chart-sticky"><svg class="chart chart-axis" width="${left}" height="${H}" viewBox="0 0 ${left} ${H}" aria-hidden="true">${ax}</svg><div class="chart-wrap"><svg class="chart" width="${W - left}" height="${H}" viewBox="${left} 0 ${W - left} ${H}" role="img" aria-label="${label}">${g}</svg></div></div>`;
 }
 
 /* ---- stacked columns: items = [{label, parts:{key:n}, tip}] ---- */
