@@ -494,6 +494,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   table.hist td:nth-child(4) { grid-row: 2; grid-column: 4; }
   table.hist td:nth-child(5) { grid-row: 2; grid-column: 5; }
   table.hist .rk { width: auto; }
+  /* the grey season line repeats the season already in the tournament name */
+  table.hist td:nth-child(1) { display: none; }
   table.hist-team td:nth-child(3) { grid-column: 3; }
   table.tourn td.t-name { padding-right: 70px; }
   /* drop the least useful columns on phones so the rest fit without scrolling */
