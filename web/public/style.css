@@ -402,3 +402,81 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .about-cta span { color: #aab3c8; font-size: 14px; margin-bottom: 10px; }
 .about-cta .report { align-self: flex-start; background: var(--accent); color: var(--navy); text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; padding: 6px 12px; }
 @media (max-width: 900px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } .about-side { margin-top: 26px; } }
+
+/* ---- mobile polish ---- */
+/* sideways-scrolling regions: a soft edge shadow shows there is more to see */
+.sec, .chart-wrap, .bk-wrap {
+  background:
+    linear-gradient(to right, var(--paper) 30%, rgba(243,240,232,0)) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--paper) 30%, rgba(243,240,232,0)) right center / 28px 100% no-repeat local,
+    linear-gradient(to right, rgba(14,22,38,.16), rgba(14,22,38,0)) left center / 10px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(14,22,38,.16), rgba(14,22,38,0)) right center / 10px 100% no-repeat scroll;
+}
+
+@media (max-width: 640px) {
+  /* masthead: brand on one row, full-width nav on a second row so every page is reachable */
+  html { scroll-padding-top: 100px; }
+  .top-in { height: auto; flex-wrap: wrap; gap: 0; padding: 0; }
+  .brand { width: 100%; padding: 9px 16px 5px; font-size: 20px; }
+  .brand span { display: inline; }
+  .top nav { width: 100%; height: 40px; gap: 0; justify-content: space-between; padding: 0 6px; border-top: 1px solid var(--rule-dark); }
+  .top nav a { flex: 1; justify-content: center; font-size: 15px; letter-spacing: .06em; padding-top: 0; border-bottom-width: 3px; }
+
+  main > *:not(.head), .head-in, footer { padding-left: 16px; padding-right: 16px; }
+  .top-in { max-width: none; }
+
+  /* inputs at 16px stop iOS zooming the page when one is focused */
+  .filters select, .filters input, input[type="search"], input[type="text"] { font-size: 16px; }
+  .filters input { min-width: 0; width: 100%; }
+  .filters { gap: 12px 18px; }
+  .filters select { padding-top: 7px; padding-bottom: 7px; }
+  /* bigger tap targets */
+  .seg button { padding: 8px 13px; font-size: 14px; }
+  .more-toggle { padding: 8px 0; font-size: 14px; }
+  .kb-tools button { padding: 8px 16px; }
+
+  /* tighter tables, so team names keep their width */
+  td, th { padding-left: 6px; padding-right: 6px; }
+  td.num { font-size: 16px; }
+  .rk { width: 30px; }
+  .games td { padding: 9px 6px; }
+
+  /* tournament lists become cards: name on top, details beneath */
+  table.tourn { display: block; }
+  table.tourn thead { display: none; }
+  table.tourn tbody { display: block; }
+  table.tourn tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+  table.tourn td { display: block; padding: 0; border: 0; white-space: normal; min-width: 0; }
+  table.tourn tr:hover td { background: none; }
+  table.tourn td.t-name { flex: 0 0 100%; font-size: 16px; line-height: 1.25; }
+  table.tourn td.t-season { font-size: 13px; color: var(--muted); }
+  table.tourn td.t-season a { text-decoration-color: var(--rule); }
+  table.tourn td.t-div { min-width: 0; font-size: 11px; flex: 1 1 0; }
+  table.tourn td.t-div:empty { display: none; }
+  table.tourn td.t-champ { flex: 0 0 100%; margin-top: 3px; font-size: 14px; }
+  table.tourn td.t-champ:not(:has(.dim))::before { content: "Champion "; font: 600 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  table.tourn td.t-n { position: absolute; right: 0; }
+  table.tourn tr { position: relative; }
+  table.tourn td.t-n .dim { display: none; }
+  table.tourn td.t-n:not(:empty)::after { content: " teams"; font: 500 12px var(--text); color: var(--muted); }
+  table.tourn td.t-n { font-size: 15px; top: 13px; right: 0; }
+  table.tourn td.t-name { padding-right: 70px; }
+  /* drop the least useful columns on phones so the rest fit without scrolling */
+  .clubs-t th:nth-child(2), .clubs-t td:nth-child(2), .clubs-t th:nth-child(4), .clubs-t td:nth-child(4) { display: none; }
+  .season-t th:nth-child(n+4):nth-child(-n+6), .season-t td:nth-child(n+4):nth-child(-n+6),
+  .season-t th:nth-child(10), .season-t td:nth-child(10), .season-t th:nth-child(12), .season-t td:nth-child(12) { display: none; }
+  .top nav a { letter-spacing: .04em; }
+  th { letter-spacing: .06em; font-size: 12px; }
+  .season-t .wl { display: none; }
+  .season-t th:nth-child(7), .season-t td:nth-child(7) { display: none; }
+  .latest tr.more, .collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
+  .latest.open tr.more { display: flex; }
+}
+
+@media (max-width: 420px) {
+  .head { padding: 22px 0 22px; }
+  .figures div, .strip div { padding-right: 14px; margin-right: 14px; }
+  .pool-t td, .pool-t th { padding-left: 4px; padding-right: 4px; }
+  .games .sc { width: 62px; font-size: 19px; }
+  footer { font-size: 11.5px; }
+}
