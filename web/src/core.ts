@@ -48,7 +48,7 @@ export const SECTION_COLOURS = [["Open / Men", CC.open], ["Women", CC.women], ["
 export const medalLegend = legendHtml([["1st", CC.gold], ["2nd", CC.silver], ["3rd", CC.bronze]]);
 
 /* Section tag shown after every team name: gender, plus age group when not senior (e.g. "Open · U14"). */
-const sect = (g, a) => { const t = [g ? (g === "open" ? "Open" : cap(g)) : "", a && a !== "senior" ? (a === a.toUpperCase() ? a : cap(a)) : ""].filter(Boolean).join(" · "); return t ? ` <span class="sect">${esc(t)}</span>` : ""; };
+export const sect = (g, a) => { const t = [g ? (g === "open" ? "Open" : cap(g)) : "", a && a !== "senior" ? (a === a.toUpperCase() ? a : cap(a)) : ""].filter(Boolean).join(" · "); return t ? ` <span class="sect">${esc(t)}</span>` : ""; };
 export const L = {
   t: (id, name) => `<a href="#/tournament/${id}">${esc(name)}</a>`,
   club: (id, name) => `<a href="#/club/${id}">${esc(name)}</a>`,

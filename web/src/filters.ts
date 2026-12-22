@@ -23,6 +23,9 @@ const DIVISIONS = [
 ];
 export function filterSql(query, extra: any[] = []) {
   const where = [...extra], params: any[] = [];
+  // season range from the two-ended slider: seasons are "YYYY-YY", so string order is chronological
+  if (query.season_from) { where.push("t.season >= ?"); params.push(query.season_from); }
+  if (query.season_to) { where.push("t.season <= ?"); params.push(query.season_to); }
   for (const [k, , col] of FILTERS) {
     if (!query[k]) continue;
     if (k === "div") {
@@ -59,12 +62,37 @@ export function ctypeSelect(query) {
 }
 /* `within` ({ sql, params }, a condition on tournaments) limits each filter to values that occur for the page's club, team or season;
    a filter with nothing to choose between is left out (unless it is currently set, so it can still be cleared). */
-export function filterBar(query, { search = false, only, within }: { search?: boolean; only?: string[]; within?: any } = {}) {
-  let active = 0;
-  const fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
+/* Two-ended season slider: thumbs pick the first and last season. Each thumb's change sets season_from / season_to (an end thumb at the extreme clears its limit). */
+function seasonSlider(vals, query) {
+  const n = vals.length;
+  if (n < 2) return "";
+  const at = (s, dflt) => (s && vals.indexOf(s) >= 0 ? vals.indexOf(s) : dflt);
+  const a = at(query.season_from, 0), b = at(query.season_to, n - 1);
+  const data = esc(JSON.stringify(vals));
+  return `<div class="season-slider"><label>Seasons</label><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><div class="season-pick"><select data-pick="season_from" aria-label="From season">${vals.map((v, i) => `<option value="${esc(v)}"${i === a ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><span>to</span><select data-pick="season_to" aria-label="To season">${vals.map((v, i) => `<option value="${esc(v)}"${i === b ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div></div>`;
+}
+/* Keeps the thumbs in order while dragging; `moved` is the thumb being dragged, which is the only one that can need pulling back. */
+function updateSeasonSlider(moved: HTMLInputElement) {
+  const slider = moved.closest(".season-slider")!;
+  const [f, t] = slider.querySelectorAll<HTMLInputElement>("input");
+  if (+f.value > +t.value) { if (moved === f) f.value = t.value; else t.value = f.value; }
+  const vals = JSON.parse(f.dataset.vals!), n = vals.length, a = +f.value, b = +t.value;
+  const r = slider.querySelector<HTMLElement>(".season-range")!;
+  r.style.setProperty("--a", `${(a / (n - 1)) * 100}%`);
+  r.style.setProperty("--b", `${(b / (n - 1)) * 100}%`);
+  slider.querySelector<HTMLSelectElement>('[data-pick="season_from"]')!.value = vals[a];
+  slider.querySelector<HTMLSelectElement>('[data-pick="season_to"]')!.value = vals[b];
+}
+export function filterBar(query, { search = false, only, within, extra = "", extraActive = false, seasonRange = false }: { search?: boolean; only?: string[]; within?: any; extra?: string; extraActive?: boolean; seasonRange?: boolean } = {}) {
+  let active = extraActive ? 1 : 0;
+  let fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
     let vals = k === "div"
       ? DIVISIONS.filter((d) => q(`SELECT 1 FROM tournaments t WHERE ${d[2]}${within ? " AND " + within.sql : ""} LIMIT 1`, within ? within.params : []).length).map((d) => d[0])
       : q(`SELECT DISTINCT ${col.replace("t.", "")} v FROM tournaments WHERE v IS NOT NULL${within ? " AND " + within.sql : ""} ORDER BY v`, within ? within.params : []).map((r) => r.v);
+    if (k === "season" && seasonRange) {  // range slider: ascending order, and both limits count as one active filter
+      if (query.season_from || query.season_to) active++;
+      return seasonSlider(vals, query);
+    }
     if (query[k]) active++;
     if (k === "season") vals.reverse();
     if (k === "gender") vals = vals.filter((v) => v !== "men");  // folded into "Open / Men"
@@ -80,14 +108,15 @@ export function filterBar(query, { search = false, only, within }: { search?: bo
   }).join("");
   const s = search ? `<div><label>Search</label><input type="search" data-k="q" placeholder="Name…" value="${esc(query.q || "")}"></div>` : "";
   const here = "#/" + parseHash().parts.map(encodeURIComponent).join("/");
+  fields += extra;
   const clear = Object.keys(query).some((k) => !only || only.includes(k)) ? `<a class="clear" href="${here}?clear=1">Clear filters</a>` : "";
   if (!fields) return `<div class="filters">${s}${clear}</div>`;
   // On phones the filters fold behind a button (CSS shows them all on wider screens); the open state survives page re-renders.
   return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active ? ` <b>${active}</b>` : ""}</button><div class="filter-fields">${fields}${clear}</div></div>`;
 }
-/* Every table with many rows gets a "Filter rows…" box that hides rows not containing the text. */
+/* Long tables get a "Filter rows…" box that hides rows not containing the text, except on pages that already have a filter bar. */
 export function addRowFilters() {
-  if (app.querySelector('.filters [data-k="q"]')) return;  // the page already has its own search box
+  if (app.querySelector(".filters")) return;  // the page already has a filter bar (and maybe its own search box)
   app.querySelectorAll("table").forEach((tb) => {
     const rows = [...tb.tBodies[0]?.rows || []];
     if (rows.length < 8 || tb.classList.contains("xtab") || tb.closest(".tabs") || tb.previousElementSibling?.classList.contains("rowfilter")) return;
@@ -136,6 +165,26 @@ export function bindFilters() {
     app.querySelectorAll(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", String(filtersOpen)));
   }));
   app.querySelectorAll<HTMLInputElement>(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
+  app.querySelectorAll<HTMLInputElement>(".season-slider input[data-range]").forEach((el) => {
+    el.addEventListener("input", () => updateSeasonSlider(el));
+    el.addEventListener("change", () => {
+      updateSeasonSlider(el);
+      const vals = JSON.parse(el.dataset.vals!), i = +el.value, k = el.dataset.range!;
+      const atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;  // an end at the extreme means no limit
+      setQuery(k, atEnd ? "" : vals[i]);
+    });
+  });
+  // The dropdowns set the same two limits as the thumbs, for entering an exact season.
+  app.querySelectorAll<HTMLSelectElement>(".season-slider select[data-pick]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      const k = sel.dataset.pick!;
+      const thumb = sel.closest(".season-slider")!.querySelector<HTMLInputElement>(`input[data-range="${k}"]`)!, vals = JSON.parse(thumb.dataset.vals!);
+      thumb.value = vals.indexOf(sel.value);
+      updateSeasonSlider(thumb);
+      const i = +thumb.value, atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;
+      setQuery(k, atEnd ? "" : vals[i]);
+    });
+  });
   // Search boxes apply as you type (after a short pause); the page re-renders, so the cursor is put back afterwards.
   const box = app.querySelector<HTMLInputElement>('.filters input[data-k="q"]');
   if (box) {

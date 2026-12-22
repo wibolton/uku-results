@@ -108,8 +108,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 td.num { font-family: var(--display); font-weight: 600; font-size: 17px; }
 .rk { font-family: var(--display); font-weight: 700; font-size: 19px; width: 38px; }
 .rk span { display: inline-block; min-width: 26px; text-align: center; }
-.rk .p1 { background: var(--accent); color: var(--navy); }
-.rk .p2, .rk .p3 { box-shadow: inset 0 0 0 1.5px var(--navy); }
+.rk .p1 { background: #f2c94c; color: #3a2d00; }
+.rk .p2 { background: #d5d9de; color: #2b3138; }
+.rk .p3 { background: #d9a577; color: #3b2208; }
 .team a { font-weight: 600; }
 .dim { color: var(--muted); }
 .t-sub { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
@@ -239,6 +240,9 @@ table.tourn td.tag { white-space: normal; min-width: 150px; }
 .seg button { font: 600 13px var(--text); letter-spacing: .04em; background: transparent; color: var(--ink); border: 0; padding: 4px 12px; cursor: pointer; border-right: 1px solid var(--navy); }
 .seg button:last-child { border-right: 0; }
 .seg button:hover { background: var(--paper-2); }
+.unit-toggle { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; }
+.unit-label { font: 600 13px var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.unit-toggle .seg button { font-size: 14px; padding: 6px 16px; }
 .seg button.on { background: var(--navy); color: #fff; }
 
 /* team section tag: always shown after a team name */
@@ -260,6 +264,10 @@ table.tourn td.tag { white-space: normal; min-width: 150px; }
 
 /* ---- charts ---- */
 .chart-wrap { overflow-x: auto; margin: 10px 0 4px; }
+/* y-axis gutter that stays fixed while the plot scrolls sideways */
+.chart-sticky { display: flex; align-items: stretch; margin: 10px 0 4px; }
+.chart-sticky > .chart-axis { flex: none; background: var(--paper); }
+.chart-sticky > .chart-wrap { flex: 1 1 auto; min-width: 0; margin: 0; }
 .chart { display: block; max-width: none; }
 .chart text { font: 12px var(--text); fill: var(--muted); }
 .chart text.ink { fill: var(--ink); font-weight: 600; }
@@ -313,6 +321,8 @@ h3.mini small { text-transform: none; letter-spacing: 0; font-weight: 400; margi
 table.games td.mb { width: 70px; padding-left: 0; }
 .xtab th a { color: inherit; }
 .xtab tbody th { text-align: left; max-width: 140px; }
+/* team names stay visible while the grid scrolls sideways */
+.xtab tbody th, .xtab thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: 4px 0 6px -4px rgba(14,22,38,.18); }
 .lolli-row { grid-template-columns: minmax(120px, 230px) 1fr 140px; }
 
 /* stats: tabbed sections show one list at a time */
@@ -342,14 +352,57 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .collapsible.filtering .more-toggle { display: none; }
 .collapsible tr[hidden] { display: none; }
 
+/* two-ended season slider (stats filters) */
+.season-slider { min-width: 240px; }
+.season-range { position: relative; height: 28px; margin: 6px 0 2px; }
+.season-range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: var(--rule); }
+.season-range .fill { position: absolute; top: 50%; height: 4px; margin-top: -2px; left: var(--a, 0%); right: calc(100% - var(--b, 100%)); background: var(--navy); }
+.season-range input { position: absolute; left: 0; top: 0; width: 100%; height: 28px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.season-range input::-webkit-slider-runnable-track { background: transparent; }
+.season-range input::-moz-range-track { background: transparent; }
+.season-range input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); border: 2px solid var(--navy); cursor: pointer; }
+.season-range input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); border: 2px solid var(--navy); cursor: pointer; }
+.season-pick { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; }
+.season-pick select { font: 600 14px var(--text); padding: 4px 6px; border: 2px solid var(--navy); background: var(--paper); color: var(--ink); border-radius: 0; }
+/* ranked lists: paged with Previous / Next */
+.pager [hidden] { display: none !important; }
+.pager-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; font-size: 14px; }
+.pager-nav button { font: 600 13px var(--text); padding: 6px 12px; border: 2px solid var(--navy); background: transparent; color: var(--navy); cursor: pointer; }
+.pager-nav button:disabled { opacity: .35; cursor: default; }
+.pager-nav span { color: var(--muted); text-align: center; }
+/* rivalry cards */
+.riv-row { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.riv-title { font-weight: 600; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.riv-v { color: var(--muted); font-weight: 400; margin: 0 6px; font-size: 13px; }
+.riv-title .sect { display: inline-block; margin: 0 0 0 6px; vertical-align: middle; white-space: nowrap; }
+.riv-title a { white-space: normal; }
+.riv-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.riv-bar { flex: 1 1 auto; min-width: 40px; display: flex; gap: 2px; height: 8px; }
+.riv-bar i { display: block; border-radius: 4px; min-width: 4px; }
+.riv-rec { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.riv-rec b { color: var(--ink); font-size: 14px; }
+.riv-foot .h2h-link { flex: none; }
+.riv-row > .vs-group { margin-top: 8px; }
 /* head to head */
 .h2h-link { display: inline-block; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--navy); background: var(--accent); border-radius: 3px; padding: 3px 12px; min-width: 40px; text-align: center; text-decoration: none; white-space: nowrap; }
 .h2h-link:hover, .h2h-link:focus-visible { background: var(--navy); color: var(--accent-hi); }
+.vs-group > summary { cursor: pointer; list-style: none; font-family: var(--display); font-weight: 600; font-size: 17px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.vs-group > summary::-webkit-details-marker { display: none; }
+.vs-group > summary::before { content: "▸"; color: var(--muted); margin-right: 8px; font-size: 13px; }
+.vs-group[open] > summary::before { content: "▾"; }
+.vs-group > summary .dim { font-family: var(--text); font-weight: 400; font-size: 13px; margin-left: 6px; }
+.vs-list { list-style: none; margin: 4px 0 14px; padding: 0; }
+.vs-list li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.vs-main { display: flex; align-items: center; gap: 10px; }
+.vs-bar { display: flex; gap: 2px; height: 8px; margin-top: 6px; min-width: 6px; }
+.vs-bar i { display: block; border-radius: 4px; min-width: 4px; }
+.vs-names { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.vs-list .dim { font-size: 13px; white-space: nowrap; }
 .seg-row.has-act { grid-template-columns: minmax(120px, 230px) 1fr 70px auto; }
 .seg-a { justify-self: end; }
 @media (max-width: 600px) { .seg-row.has-act { grid-template-columns: 1fr auto auto; } .seg-row.has-act .seg-a { grid-row: 1; grid-column: 3; } }
 .vs { font-style: normal; color: var(--accent-hi); font-size: .6em; margin: 0 .25em; vertical-align: .15em; }
-.res { font-weight: 600; } .res.w { color: var(--win); } .res.l { color: var(--loss); }
+.res { font-weight: 600; } .res.w { color: var(--win); } .res.l { color: var(--loss); } .res.d { color: #8d949f; }
 .sc2 { font-family: var(--display); font-weight: 700; font-size: 18px; }
 #h2h-opp { max-width: 100%; font: inherit; padding: 6px 8px; }
 /* nested spans inside a strip figure (W–D–L, goal difference) keep the figure's size, not the label's */
@@ -443,8 +496,8 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   /* bigger tap targets */
   .seg button { padding: 8px 13px; font-size: 14px; }
   /* chips that wrap onto a second line are separate buttons, not one broken box */
-  .filter-fields .seg { border: 0; gap: 6px; }
-  .filter-fields .seg button { border: 2px solid var(--navy); }
+  .seg { border: 0; gap: 6px; }
+  .seg button, .seg button:last-child { border: 2px solid var(--navy); }
   .more-toggle { padding: 8px 0; font-size: 14px; }
   .kb-tools button { padding: 8px 16px; }
 
@@ -471,8 +524,28 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   table.tourn td.t-n { position: absolute; right: 0; }
   table.tourn tr { position: relative; }
   table.tourn td.t-n .dim { display: none; }
+  /* the grey category line (Club · Mixed · Indoor…) repeats what the tournament name already says */
+  table.tourn td.t-div { display: none; }
   table.tourn td.t-n:not(:empty)::after { content: " teams"; font: 500 12px var(--text); color: var(--muted); }
   table.tourn td.t-n { font-size: 15px; top: 13px; right: 0; }
+
+  /* tournament history on club / team pages: name on top, season / team / place / record on one line beneath */
+  table.hist, table.hist tbody { display: block; }
+  table.hist thead { display: none; }
+  table.hist tr { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; column-gap: 10px; row-gap: 3px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  table.hist td { display: block; padding: 0; border: 0; white-space: normal; min-width: 0; width: auto; }
+  table.hist tr:hover td { background: none; }
+  table.hist td:nth-child(2) { grid-row: 1; grid-column: 1 / -1; font-size: 16px; line-height: 1.25; }
+  table.hist td:nth-child(1) { grid-row: 2; grid-column: 1; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  table.hist td:nth-child(3) { grid-row: 2; grid-column: 2; }
+  table.hist td:nth-child(4) { grid-row: 2; grid-column: 4; }
+  table.hist td:nth-child(5) { grid-row: 2; grid-column: 5; }
+  table.hist .rk { width: auto; }
+  /* the grey season line repeats the season already in the tournament name */
+  table.hist td:nth-child(1) { display: none; }
+  /* keep the tournament name to about two-thirds of the row so it wraps sooner */
+  table.hist td:nth-child(2) { max-width: 18em; }
+  table.hist-team td:nth-child(3) { grid-column: 3; }
   table.tourn td.t-name { padding-right: 70px; }
   /* drop the least useful columns on phones so the rest fit without scrolling */
   .clubs-t th:nth-child(2), .clubs-t td:nth-child(2), .clubs-t th:nth-child(4), .clubs-t td:nth-child(4) { display: none; }
@@ -482,6 +555,14 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   th { letter-spacing: .06em; font-size: 12px; }
   .season-t .wl { display: none; }
   .season-t th:nth-child(7), .season-t td:nth-child(7) { display: none; }
+  /* season table (By season, clubs and teams): keep the season on one line and drop the bar and GD so the rest fit */
+  .season-tbl td, .season-tbl th { padding-left: 4px; padding-right: 4px; }
+  .season-tbl td:first-child, .season-tbl th:first-child { padding-left: 0; white-space: nowrap; }
+  .season-tbl td:first-child { font-size: 14px; }
+  .season-tbl .wl { display: none; }
+  .season-tbl th:last-child, .season-tbl td:last-child { display: none; }
+  /* most-played opponents: the boxed gender / age badge under a team name repeats what the name already says */
+  .seg-row.has-act .seg-l .sect { display: none; }
   .latest tr.more, .collapsible:not(.open):not(.filtering) tbody tr:nth-child(n+6) { display: none; }
   .latest.open tr.more { display: flex; }
 }
@@ -493,3 +574,7 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
   .games .sc { width: 62px; font-size: 19px; }
   footer { font-size: 11.5px; }
 }
+
+/* shared gender / age tag above final standings */
+.shared-tag { margin: 0 0 8px; }
+.shared-tag .sect { margin-left: 0; }
