@@ -1,8 +1,10 @@
+import { label } from "./core";
+import { STICKY, app, db, esc, nonSenior, parseHash, q, setQuery, wordMatch } from "./core";
 "use strict";
 /* Shared filter bar, row filters, sorting and DB views. */
 
 /* ---------- shared filters ---------- */
-const FILTERS = [
+const FILTERS: [string, string, any][] = [
   ["pitch", "Surface", "t.pitch_type"],
   ["season", "Season", "t.season"],
   ["div", "Division", null],
@@ -19,8 +21,8 @@ const DIVISIONS = [
   ["U17", "U17", "t.age_category = 'U17'"],
   ["U20", "U20", "t.age_category = 'U20'"],
 ];
-function filterSql(query, extra = []) {
-  const where = [...extra], params = [];
+export function filterSql(query, extra: any[] = []) {
+  const where = [...extra], params: any[] = [];
   // season range from the two-ended slider: seasons are "YYYY-YY", so string order is chronological
   if (query.season_from) { where.push("t.season >= ?"); params.push(query.season_from); }
   if (query.season_to) { where.push("t.season <= ?"); params.push(query.season_to); }
@@ -40,21 +42,21 @@ function filterSql(query, extra = []) {
   return { where: where.length ? "WHERE " + where.join(" AND ") : "", params };
 }
 /* Season links grouped by decade (2020s, 2010s...). The newest decade, or the one holding the current season, starts open; the rest fold away. */
-function seasonPicker(seasons, current, qs = "") {
+export function seasonPicker(seasons, current?, qs = "") {
   const decade = (s) => Math.floor(parseInt(s, 10) / 10) * 10;
-  const groups = new Map();
+  const groups = new Map<any, any>();
   for (const s of seasons) { const d = decade(s); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(s); }
   const openDecade = current ? decade(current) : Math.max(...groups.keys());
   return `<div class="decades">${[...groups].sort((a, b) => b[0] - a[0]).map(([d, ss]) => `<details${d === openDecade ? " open" : ""}><summary>${d}s <small>${ss.length} season${ss.length === 1 ? "" : "s"}</small></summary>
     <div class="seasons">${ss.map((s) => `<a href="#/season/${encodeURIComponent(s)}${qs}" class="${s === current ? "on" : ""}">${esc(s)}</a>`).join("")}</div></details>`).join("")}</div>`;
 }
 /* Club type filter (club / university / junior / national, or "everything but national"), shared by Clubs and Stats. */
-function ctypeSql(query, alias) {
+export function ctypeSql(query, alias) {
   const v = query.ctype || "";
   if (!v) return { sql: "", params: [] };
   return v[0] === "-" ? { sql: `COALESCE(${alias}.club_type, '') != ?`, params: [v.slice(1)] } : { sql: `${alias}.club_type = ?`, params: [v] };
 }
-function ctypeSelect(query) {
+export function ctypeSelect(query) {
   const o = (v, text) => `<option value="${v}"${query.ctype === v ? " selected" : ""}>${text}</option>`;
   return `<div><label>National teams</label><select data-k="ctype" class="${query.ctype ? "on" : ""}">${o("", "Included")}${o("-national", "Excluded")}${o("national", "Only")}</select></div>`;
 }
@@ -70,18 +72,18 @@ function seasonSlider(vals, query) {
   return `<div class="season-slider"><label>Seasons</label><div class="season-pick"><select data-pick="season_from" aria-label="From season">${vals.map((v, i) => `<option value="${esc(v)}"${i === a ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><div class="season-range" style="--a:${(a / (n - 1)) * 100}%;--b:${(b / (n - 1)) * 100}%"><div class="fill"></div><input type="range" min="0" max="${n - 1}" value="${a}" data-range="season_from" data-vals="${data}" aria-label="First season"><input type="range" min="0" max="${n - 1}" value="${b}" data-range="season_to" data-vals="${data}" aria-label="Last season"></div><select data-pick="season_to" aria-label="To season">${vals.map((v, i) => `<option value="${esc(v)}"${i === b ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div></div>`;
 }
 /* Keeps the thumbs in order while dragging; `moved` is the thumb being dragged, which is the only one that can need pulling back. */
-function updateSeasonSlider(moved) {
-  const slider = moved.closest(".season-slider");
-  const [f, t] = slider.querySelectorAll("input");
+function updateSeasonSlider(moved: HTMLInputElement) {
+  const slider = moved.closest(".season-slider")!;
+  const [f, t] = slider.querySelectorAll<HTMLInputElement>("input");
   if (+f.value > +t.value) { if (moved === f) f.value = t.value; else t.value = f.value; }
-  const vals = JSON.parse(f.dataset.vals), n = vals.length, a = +f.value, b = +t.value;
-  const r = slider.querySelector(".season-range");
+  const vals = JSON.parse(f.dataset.vals!), n = vals.length, a = +f.value, b = +t.value;
+  const r = slider.querySelector<HTMLElement>(".season-range")!;
   r.style.setProperty("--a", `${(a / (n - 1)) * 100}%`);
   r.style.setProperty("--b", `${(b / (n - 1)) * 100}%`);
-  slider.querySelector('[data-pick="season_from"]').value = vals[a];
-  slider.querySelector('[data-pick="season_to"]').value = vals[b];
+  slider.querySelector<HTMLSelectElement>('[data-pick="season_from"]')!.value = vals[a];
+  slider.querySelector<HTMLSelectElement>('[data-pick="season_to"]')!.value = vals[b];
 }
-function filterBar(query, { search = false, only, within, extra = "", extraActive = false, seasonRange = false } = {}) {
+export function filterBar(query, { search = false, only, within, extra = "", extraActive = false, seasonRange = false }: { search?: boolean; only?: string[]; within?: any; extra?: string; extraActive?: boolean; seasonRange?: boolean } = {}) {
   let active = extraActive ? 1 : 0;
   let fields = FILTERS.filter(([k]) => !only || only.includes(k)).map(([k, lab, col]) => {
     let vals = k === "div"
@@ -113,7 +115,7 @@ function filterBar(query, { search = false, only, within, extra = "", extraActiv
   return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active ? ` <b>${active}</b>` : ""}</button><div class="filter-fields">${fields}${clear}</div></div>`;
 }
 /* Long tables get a "Filter rows…" box that hides rows not containing the text, except on pages that already have a filter bar. */
-function addRowFilters() {
+export function addRowFilters() {
   if (app.querySelector(".filters")) return;  // the page already has a filter bar (and maybe its own search box)
   app.querySelectorAll("table").forEach((tb) => {
     const rows = [...tb.tBodies[0]?.rows || []];
@@ -121,7 +123,7 @@ function addRowFilters() {
     const box = document.createElement("div");
     box.className = "rowfilter";
     box.innerHTML = `<input type="search" placeholder="Filter rows… (${rows.length})" aria-label="Filter rows">`;
-    const input = box.firstElementChild;
+    const input = box.firstElementChild as HTMLInputElement;
     input.addEventListener("input", () => {
       const t = input.value.trim().toLowerCase();
       let shown = 0;
@@ -133,7 +135,7 @@ function addRowFilters() {
   });
 }
 /* Click a column title to sort a table by it (again to reverse). Tables that already sort through the URL (their titles are links) and the grid-style cross tables are left alone. */
-function addSorting() {
+export function addSorting() {
   const num = (t) => { const m = /^[+\-\u2212]?\s*\d[\d,]*(?:\.\d+)?/.exec(t); return m ? parseFloat(m[0].replace(/[,\s]/g, "").replace("\u2212", "-")) : null; };
   app.querySelectorAll("table").forEach((tb) => {
     const head = tb.tHead?.rows[0], body = tb.tBodies[0];
@@ -145,7 +147,7 @@ function addSorting() {
         const rows = [...body.rows], vals = new Map(rows.map((r) => [r, (r.cells[ci]?.innerText || "").trim()]));
         const numeric = rows.filter((r) => num(vals.get(r)) != null).length > rows.length / 2;
         const dir = th.dataset.dir === "asc" ? "desc" : th.dataset.dir === "desc" ? "asc" : numeric ? "desc" : "asc";
-        const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v.toLowerCase(); };
+        const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v!.toLowerCase(); };
         rows.sort((a, b) => { const x = key(a), y = key(b); const c = numeric ? (x === y ? 0 : x < y ? -1 : 1) : String(x).localeCompare(String(y), undefined, { numeric: true }); return dir === "asc" ? c : -c; });
         rows.forEach((r) => body.appendChild(r));
         if (tb.closest(".latest")) rows.forEach((r, i) => r.classList.toggle("more", i >= 5));  // keep the "show more" cut-off at the top five
@@ -156,27 +158,27 @@ function addSorting() {
   });
 }
 let refocusSearch = false, filtersOpen = false;
-function bindFilters() {
+export function bindFilters() {
   app.querySelectorAll(".filter-toggle").forEach((b) => b.addEventListener("click", () => {
     filtersOpen = !filtersOpen;
     app.querySelectorAll(".filters").forEach((f) => f.classList.toggle("open", filtersOpen));
-    app.querySelectorAll(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", filtersOpen));
+    app.querySelectorAll(".filter-toggle").forEach((t) => t.setAttribute("aria-expanded", String(filtersOpen)));
   }));
-  app.querySelectorAll(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
-  app.querySelectorAll(".season-slider input[data-range]").forEach((el) => {
+  app.querySelectorAll<HTMLInputElement>(".filters [data-k]").forEach((el) => el.addEventListener("change", () => setQuery(el.dataset.k, el.value)));
+  app.querySelectorAll<HTMLInputElement>(".season-slider input[data-range]").forEach((el) => {
     el.addEventListener("input", () => updateSeasonSlider(el));
     el.addEventListener("change", () => {
       updateSeasonSlider(el);
-      const vals = JSON.parse(el.dataset.vals), i = +el.value, k = el.dataset.range;
+      const vals = JSON.parse(el.dataset.vals!), i = +el.value, k = el.dataset.range!;
       const atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;  // an end at the extreme means no limit
       setQuery(k, atEnd ? "" : vals[i]);
     });
   });
   // The dropdowns set the same two limits as the thumbs, for entering an exact season.
-  app.querySelectorAll(".season-slider select[data-pick]").forEach((sel) => {
+  app.querySelectorAll<HTMLSelectElement>(".season-slider select[data-pick]").forEach((sel) => {
     sel.addEventListener("change", () => {
-      const slider = sel.closest(".season-slider"), k = sel.dataset.pick;
-      const thumb = slider.querySelector(`input[data-range="${k}"]`), vals = JSON.parse(thumb.dataset.vals);
+      const k = sel.dataset.pick!;
+      const thumb = sel.closest(".season-slider")!.querySelector<HTMLInputElement>(`input[data-range="${k}"]`)!, vals = JSON.parse(thumb.dataset.vals!);
       thumb.value = vals.indexOf(sel.value);
       updateSeasonSlider(thumb);
       const i = +thumb.value, atEnd = k === "season_from" ? i === 0 : i === vals.length - 1;
@@ -184,14 +186,14 @@ function bindFilters() {
     });
   });
   // Search boxes apply as you type (after a short pause); the page re-renders, so the cursor is put back afterwards.
-  const box = app.querySelector('.filters input[data-k="q"]');
+  const box = app.querySelector<HTMLInputElement>('.filters input[data-k="q"]');
   if (box) {
     if (refocusSearch) { refocusSearch = false; box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
     let timer;
     box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { refocusSearch = true; setQuery("q", box.value.trim()); }, 250); });
   }
-  app.querySelectorAll("[data-seg]").forEach((el) => el.addEventListener("click", () => {
-    const k = el.dataset.seg, v = el.dataset.v;
+  app.querySelectorAll<HTMLElement>("[data-seg]").forEach((el) => el.addEventListener("click", () => {
+    const k = el.dataset.seg!, v = el.dataset.v;
     if (!v) return setQuery(k, "");
     const cur = (parseHash().query[k] || "").split(",").filter(Boolean);
     setQuery(k, (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).join(","));
@@ -199,7 +201,7 @@ function bindFilters() {
 }
 
 /* Temp views: per-team result rows (scored games only), club-level rows, and one champion per tournament. */
-function createViews() {
+export function createViews() {
   const ok = "g.home_score IS NOT NULL AND g.away_score IS NOT NULL AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL AND g.home_team_id != g.away_team_id";
   db.run(`CREATE TEMP VIEW results AS
     SELECT g.tournament_id, g.stage, g.home_team_id team_id, g.away_team_id opp_id, g.home_score pf, g.away_score pa FROM games g WHERE ${ok}
@@ -211,4 +213,4 @@ function createViews() {
     SELECT s.tournament_id, tm.id team_id, tm.name team, tm.club_id, tm.gender, tm.age_category FROM standings s JOIN teams tm ON tm.id = s.team_id
     WHERE s.rank = 1 AND s.rowid = (SELECT MIN(s2.rowid) FROM standings s2 WHERE s2.tournament_id = s.tournament_id AND s2.rank = 1)`);
 }
-const CHAMP_SQL = `(SELECT team FROM champions c WHERE c.tournament_id = t.id) champ, (SELECT club_id FROM champions c WHERE c.tournament_id = t.id) champ_club, (SELECT gender FROM champions c WHERE c.tournament_id = t.id) champ_g, (SELECT age_category FROM champions c WHERE c.tournament_id = t.id) champ_a`;
+export const CHAMP_SQL = `(SELECT team FROM champions c WHERE c.tournament_id = t.id) champ, (SELECT club_id FROM champions c WHERE c.tournament_id = t.id) champ_club, (SELECT gender FROM champions c WHERE c.tournament_id = t.id) champ_g, (SELECT age_category FROM champions c WHERE c.tournament_id = t.id) champ_a`;

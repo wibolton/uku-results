@@ -1,8 +1,11 @@
+import { bindFilters, ctypeSelect, ctypeSql, filterBar, filterSql } from "../filters";
+import { L, app, cap, esc, gd, pct, q } from "../core";
+import { CC, lollipopRows, tableToggle } from "../charts";
 "use strict";
 /* Page: stats. */
 
-const STATS_TAB = {};  // section key -> index of the tab last chosen (the key stays the same when switching clubs / teams)
-function stats({ query }) {
+const STATS_TAB: Record<string, any> = {};  // section key -> index of the tab last chosen (the key stays the same when switching clubs / teams)
+export function stats({ query }) {
   const f = filterSql(query);
   const base = f.params;
   const joinT = (a) => `JOIN tournaments t ON t.id = ${a}.tournament_id`;
@@ -128,11 +131,11 @@ function stats({ query }) {
   app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">Use the filters to slice everything below.</p></div>${filterBar(query, { extra: ctypeSelect(query), extraActive: !!query.ctype, seasonRange: true })}
     ${switcher}
     ${tabbed(`${unit} leaderboards`, "leaderboards", panels)}`;
-  app.querySelectorAll(".tabs").forEach((sec) => sec.querySelector(".seg").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-tab]"); if (!btn) return;
-    STATS_TAB[sec.dataset.key] = +btn.dataset.tab;
-    sec.querySelectorAll("[data-tab]").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-    sec.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
+  app.querySelectorAll(".tabs").forEach((sec) => sec.querySelector(".seg")!.addEventListener("click", (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>("[data-tab]"); if (!btn) return;
+    STATS_TAB[(sec as HTMLElement).dataset.key!] = +btn.dataset.tab!;
+    sec.querySelectorAll("[data-tab]").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    sec.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
   }));
   app.querySelectorAll(".pager").forEach(initPager);
   bindFilters();
