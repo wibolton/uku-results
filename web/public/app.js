@@ -943,7 +943,7 @@ function about() {
       (SELECT COUNT(*) FROM teams) tm,
       (SELECT MIN(year) FROM tournaments) y0, (SELECT MAX(year) FROM tournaments WHERE n_games > 0) y1`);
   app.innerHTML = `<div class="pagehead"><h1>About this site</h1><p class="sub">An unofficial archive of UK Ultimate tournament results.</p></div>
-    <div class="sec"><div class="about" style="max-width:68ch">
+    <div class="sec about-grid"><div class="about">
       <p>This site is an attempt to bring together every UK Ultimate tournament result we could find in one place: <b>${fmt(n.t)} tournaments</b>, <b>${fmt(n.g)} games</b>, <b>${fmt(n.c)} clubs</b> and <b>${fmt(n.tm)} teams</b>, from ${n.y0} to ${n.y1}.</p>
       <h2>Where it comes from</h2>
       <p>All of it comes from the tournament spreadsheets published by UK Ultimate over the years. Those sheets were never designed to be combined. Every organiser laid theirs out differently, team names were typed by hand, and a lot of older material is incomplete or has disappeared altogether. The data here was in quite a bad state when we started, and what you see is the result of a lot of tidying: our best effort, not a perfect record.</p>
@@ -965,7 +965,16 @@ function about() {
       <h2>Spotted something wrong?</h2>
       <p>Please do say so by raising an issue on GitHub. Corrections to team names, merged or split clubs, missing tournaments and wrong scores are all welcome, and this archive will keep improving as they are fixed.</p>
       <p><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Raise an issue on GitHub →</a></p>
-    </div></div>
+    </div>
+    <aside class="about-side">
+      <h2>The archive</h2>
+      <div class="about-figs">
+        <div><b>${fmt(n.t)}</b><span>Tournaments</span></div><div><b>${fmt(n.g)}</b><span>Games</span></div>
+        <div><b>${fmt(n.c)}</b><span>Clubs</span></div><div><b>${fmt(n.tm)}</b><span>Teams</span></div>
+        <div class="wide"><b>${n.y0}–${n.y1}</b><span>Years covered</span></div>
+      </div>
+      <div class="about-cta"><b>Spotted something wrong?</b><span>Corrections are welcome.</span><a class="report" href="${REPORT_URL}" target="_blank" rel="noopener">Raise an issue on GitHub →</a></div>
+    </aside></div>
     ${coverageBlock({})}`;
 }
 
