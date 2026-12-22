@@ -401,4 +401,4 @@ th.sortable.asc, th.sortable.desc { color: var(--ink); }
 .about-cta b { font-family: var(--display); font-size: 22px; text-transform: uppercase; letter-spacing: .02em; }
 .about-cta span { color: #aab3c8; font-size: 14px; margin-bottom: 10px; }
 .about-cta .report { align-self: flex-start; background: var(--accent); color: var(--navy); text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; padding: 6px 12px; }
-@media (max-width: 900px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } .about-side { order: -1; } .about-cta { display: none; } }
+@media (max-width: 900px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } .about-side { margin-top: 26px; } }
