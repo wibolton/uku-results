@@ -57,8 +57,8 @@ function stats({ query }) {
   const tbl = (head, rows) => `<table><thead><tr>${head}</tr></thead><tbody>${rows || empty}</tbody></table>`;
   const unit = byTeam ? "Team" : "Club";
 
-  // Ranked lists show 10 per page with Previous / Next (see initPager).
-  const PER = 10;
+  // Ranked lists show 15 per page with Previous / Next (see initPager).
+  const PER = 15;
   const more = (rows, html) => rows.length > PER
     ? `<div class="pager" data-per="${PER}">${html}<div class="pager-nav"><button type="button" data-dir="-1">‹ Previous</button><span></span><button type="button" data-dir="1">Next ›</button></div></div>`
     : html;
