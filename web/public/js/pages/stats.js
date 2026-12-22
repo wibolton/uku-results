@@ -63,7 +63,8 @@ function stats({ query }) {
     ? `<div class="pager" data-per="${PER}">${html}<div class="pager-nav"><button type="button" data-dir="-1">‹ Previous</button><span></span><button type="button" data-dir="1">Next ›</button></div></div>`
     : html;
   // Rivalry: two teams stacked, with the record and games on the right.
-  const rivRow = (a, b, r) => `<div class="riv-row"><div class="riv-names"><div>${a}</div><div class="riv-vs">v</div><div>${b}</div></div>`
+  // A shared gender / age tag is shown once under the pair; different tags stay on each team.
+  const rivRow = (a, b, r, tag = "") => `<div class="riv-row"><div class="riv-names"><div>${a}</div><div class="riv-vs">v</div><div>${b}</div>${tag ? `<div class="riv-tag">${tag.trim()}</div>` : ""}</div>`
     + `<div class="riv-meta"><b>${r.d ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</b><span>${r.g} games</span></div></div>`;
 
   const panels = [
@@ -80,7 +81,9 @@ function stats({ query }) {
     { tab: "Biggest rivalries", note: `Pairs of ${byTeam ? "teams" : "clubs"} who have played each other the most.`,
       body: rivals.length
         ? more(rivals, `<div class="riv-list">${rivals.map((r) => byTeam
-          ? rivRow(L.teamPage(r.id1, r.n1, r.g1, r.a1), L.teamPage(r.id2, r.n2, r.g2, r.a2), r)
+          ? (r.g1 === r.g2 && r.a1 === r.a2
+            ? rivRow(L.teamPage(r.id1, r.n1, null, null), L.teamPage(r.id2, r.n2, null, null), r, sect(r.g1, r.a1))
+            : rivRow(L.teamPage(r.id1, r.n1, r.g1, r.a1), L.teamPage(r.id2, r.n2, r.g2, r.a2), r))
           : rivRow(L.club(r.id1, r.n1), L.club(r.id2, r.n2), r)).join("")}</div>`)
         : `<p class="empty">No data for these filters.</p>` },
   ];
