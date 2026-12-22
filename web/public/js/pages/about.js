@@ -42,7 +42,7 @@ function about() {
         <li><b>Some data is missing.</b> ${fmt(n.so)} tournaments here have a final standings table but no individual game scores, and some tournaments aren't here at all. Older seasons are patchier than recent ones.</li>
         <li><b>Records only count games we have.</b> Win percentages and goal difference are built from recorded scores, so a team's real record may be longer than the one shown. Medals and titles come from final standings, including events with no game scores.</li>
         <li><b>Mistakes will remain.</b> Scores, team names, divisions or the club a team is assigned to may be wrong. Treat totals and rankings as indicative, particularly for older seasons and events that were split into several divisions.</li>
-        <li><b>How we group things.</b> Seasons run from October to August (2024-25 means autumn 2024 to summer 2025). When you filter by gender, "Open" also includes men's events. Age groups other than senior are shown next to the team name.</li>
+        <li><b>How we group things.</b> Seasons run from October to September (2024-25 means autumn 2024 to summer 2025). When you filter by gender, "Open" also includes men's events. Age groups other than senior are shown next to the team name.</li>
         <li><b>Unofficial.</b> This site is not run by or endorsed by UK Ultimate. The original spreadsheets remain the official record.</li>
       </ul>
     </div>
