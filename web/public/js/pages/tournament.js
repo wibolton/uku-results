@@ -1,5 +1,17 @@
 "use strict";
 /* Page: single tournament (pools, brackets, standings, games) and bracket interactions. */
+/* A gender / age group shared by more than half the teams is shown once above the table; only teams that differ keep their own label. */
+function sharedTags(teams, gk, ak) {
+  const majority = (key) => {
+    const counts = {};
+    teams.forEach((t) => { if (t[key]) counts[t[key]] = (counts[t[key]] || 0) + 1; });
+    const [v, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
+    return v && n > teams.length / 2 ? v : null;
+  };
+  const g = majority(gk), a = majority(ak);
+  const html = sect(g, a).trim() ? `<p class="shared-tag">${sect(g, a).trim()}</p>` : "";
+  return { g, a, html };
+}
 
 /* One game as a two-row box (home above away), winner in bold. Team rows link to the team and carry data-team for hover tracing. */
 function bkBox(g, x, yy, BW, BH, tag, cls = "") {
@@ -131,15 +143,8 @@ function tournament({ parts }) {
   const byStage = {};
   for (const g of games) (byStage[g.stage || "other"] ||= []).push(g);
   const champ = standings.find((s) => s.rank === 1);
-  /* A gender / age group shared by more than half the teams is shown once above the standings; only teams that differ keep their own label. */
-  const majority = (key) => {
-    const counts = {};
-    standings.forEach((st) => { if (st[key]) counts[st[key]] = (counts[st[key]] || 0) + 1; });
-    const [v, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
-    return v && n > standings.length / 2 ? v : null;
-  };
-  const sharedG = majority("tg"), sharedA = majority("ta");
-  const sharedTagHtml = sect(sharedG, sharedA).trim() ? `<p class="shared-tag">${sect(sharedG, sharedA).trim()}</p>` : "";
+  const shared = sharedTags(standings, "tg", "ta");
+  const sharedG = shared.g, sharedA = shared.a, sharedTagHtml = shared.html;
   const meta = join([t.season ? L.season(t.season) : "", esc(join2([label(t.category), label(t.gender), nonSenior(t.age_category), t.tier, label(t.pitch_type), t.tournament_type])),
     esc(join2([t.region, t.location])), t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Source ↗</a>` : ""]);
   /* Knockout games decided for 1st or 3rd place, read from the final standings (a pool game between the same two teams is not tagged). */
@@ -209,8 +214,9 @@ function tournament({ parts }) {
       }
       const order = Object.values(rec).sort((a, b) => b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || (a.name || "").localeCompare(b.name || ""));
       const played = pg.filter((g) => g.home_score != null && g.away_score != null).length;
-      const table = `<table class="pool-t"><thead><tr><th>#</th><th>Team</th><th class="n">W–D–L</th><th class="n">PF–PA</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.teamPage(r.id, r.name, r.gender, r.age)}</td><td class="n num">${r.w}–${r.d}–${r.l}</td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
-      return `<div class="pool"><h3>Pool ${esc(p)} <small>${order.length} teams · ${played} of ${pg.length} games played</small></h3>${table}${crossTable(pg)}${tableToggle(plain(pg), "Show games")}</div>`;
+      const ps = sharedTags(order, "gender", "age");
+      const table = `<table class="pool-t"><thead><tr><th>#</th><th>Team</th><th class="n">W–D–L</th><th class="n">PF–PA</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="team">${L.teamPage(r.id, r.name, r.gender !== ps.g ? r.gender : null, r.age !== ps.a ? r.age : null)}</td><td class="n num">${r.w}–${r.d}–${r.l}</td><td class="n num dim">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
+      return `<div class="pool"><h3>Pool ${esc(p)} <small>${order.length} teams · ${played} of ${pg.length} games played</small></h3>${ps.html}${table}${crossTable(pg)}${tableToggle(plain(pg), "Show games")}</div>`;
     }).join("");
     return `<section class="sec"><h2>Pools <small>ranked by wins, then goal difference</small></h2><div class="pools">${cards}</div>${other.length ? plain(other) : ""}</section>`;
   };
