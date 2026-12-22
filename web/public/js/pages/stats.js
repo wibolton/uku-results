@@ -90,7 +90,7 @@ function stats({ query }) {
   const pairItem = (p, max) => {
     const d = p.g - p.w - p.l, seg = (n, col) => (n > 0 ? `<i style="flex:${n};background:${col}"></i>` : "");
     return `<li><div class="vs-main"><span class="vs-names">${esc(p.tname)} v ${esc(p.oname)}</span><span class="dim">${p.g} ${p.g === 1 ? "game" : "games"} · ${p.w}–${p.l}</span><a class="h2h-link" href="#/h2h/${p.tid}/${p.oid}" aria-label="View head to head: ${esc(p.tname)} v ${esc(p.oname)}">Vs</a></div>`
-      + `<div class="vs-bar" style="width:${(p.g / max) * 100}%">${seg(p.w, CC.win)}${seg(d, CC.silver)}${seg(p.l, CC.loss)}</div></li>`;
+      + `<div class="vs-bar" style="width:${(p.g / max) * 100}%">${seg(p.w, CC.navy)}${seg(d, CC.silver)}${seg(p.l, CC.lime)}</div></li>`;
   };
 
   const panels = [
