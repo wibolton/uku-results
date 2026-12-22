@@ -3,22 +3,28 @@
    Each helper returns an HTML string; call chartsInit() once to wire the shared tooltip. */
 "use strict";
 
-const CC = {
+export const CC = {
   ink: "#0e1626", muted: "#6a6f7b", rule: "#d6d1c3", paper: "#f3f0e8", navy: "#0a1224", lime: "#c8f03a",
   gold: "#e0b030", silver: "#a9b0ba", bronze: "#c98a54",
   // validated categorical trio (open / women / mixed) on the paper surface
   open: "#1f4e9c", women: "#c2410c", mixed: "#2a8a6b", other: "#6a6f7b",
   win: "#1d7a4b", loss: "#b3402f",
 };
-const chEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const tipAttr = (lines) => `data-tip="${chEsc(lines.filter((x) => x != null && x !== "").join("\n"))}" tabindex="0"`;
+/** Options shared by the chart helpers; each helper reads only the ones that apply to it. */
+export interface ChartOpts {
+  aria?: string; sw?: number; h?: number; w?: number; barH?: number; barPx?: number; tall?: boolean;
+  min?: number; max?: number; xmin?: number; ref?: any; legend?: any; medals?: any;
+  fmtV?: (n: number) => string; axisFmt?: (n: number) => string; highlightMax?: boolean; labelMax?: boolean;
+}
+const chEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c]);
+export const tipAttr = (lines) => `data-tip="${chEsc(lines.filter((x) => x != null && x !== "").join("\n"))}" tabindex="0"`;
 const niceMax = (v) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
 const chFmt = (n) => Number(n).toLocaleString("en-GB");
-const genderColour = (g) => (g === "women" ? CC.women : g === "mixed" ? CC.mixed : g === "open" || g === "men" ? CC.open : CC.other);
+export const genderColour = (g) => (g === "women" ? CC.women : g === "mixed" ? CC.mixed : g === "open" || g === "men" ? CC.open : CC.other);
 const genderName = (g) => (g === "women" ? "Women" : g === "mixed" ? "Mixed" : g === "open" || g === "men" ? "Open / Men" : "Other");
 
 /* ---- shared tooltip: text goes in via textContent, never innerHTML ---- */
-function chartsInit() {
+export function chartsInit() {
   if (document.getElementById("chart-tip")) return;
   const tip = document.createElement("div");
   tip.id = "chart-tip"; tip.hidden = true; tip.setAttribute("role", "tooltip");
@@ -32,17 +38,17 @@ function chartsInit() {
     tip.style.left = Math.max(6, Math.min(x + 14, innerWidth - r.width - 6)) + "px";
     tip.style.top = Math.max(6, y - r.height - 12 < 6 ? y + 18 : y - r.height - 12) + "px";
   };
-  document.addEventListener("pointermove", (e) => { const el = e.target.closest?.("[data-tip]"); if (el) show(el, e.clientX, e.clientY); else tip.hidden = true; });
-  document.addEventListener("focusin", (e) => { const el = e.target.closest?.("[data-tip]"); if (el) { const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top); } });
+  document.addEventListener("pointermove", (e) => { const el = (e.target as Element).closest?.("[data-tip]"); if (el) show(el, e.clientX, e.clientY); else tip.hidden = true; });
+  document.addEventListener("focusin", (e) => { const el = (e.target as Element).closest?.("[data-tip]"); if (el) { const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top); } });
   document.addEventListener("focusout", () => { tip.hidden = true; });
   document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 }
 
-const legendHtml = (items) => `<div class="legend">${items.map(([name, col]) => `<span><i style="background:${col}"></i>${chEsc(name)}</span>`).join("")}</div>`;
-const tableToggle = (html, label = "Show table") => `<details class="tbl"><summary>${chEsc(label)}</summary>${html}</details>`;
+export const legendHtml = (items) => `<div class="legend">${items.map(([name, col]) => `<span><i style="background:${col}"></i>${chEsc(name)}</span>`).join("")}</div>`;
+export const tableToggle = (html, label = "Show table") => `<details class="tbl"><summary>${chEsc(label)}</summary>${html}</details>`;
 
 /* ---- columns: one value per slot (win %, games per season ...). item = {label, value|null, tip:[...], hi, medals:{g,s,b}} ---- */
-function columnChart(items, o = {}) {
+function columnChart(items, o: ChartOpts = {}) {
   const sw = o.sw || 30, h = o.h || 150, base = 14, left = 40, right = 12;
   const showMedals = o.medals && items.some((i) => i.medals && (i.medals.g || i.medals.s || i.medals.b));
   const rows = showMedals ? [["g", "1st", CC.gold], ["s", "2nd", CC.silver], ["b", "3rd", CC.bronze]].filter(([k]) => items.some((i) => i.medals?.[k])) : [];
@@ -78,7 +84,7 @@ function columnChart(items, o = {}) {
 }
 
 /* ---- margin: one column per game, up = won by n, down = lost by n, a grey tick for a draw. item = {value, short, tip:[...]} ---- */
-function marginChart(items, o = {}) {
+export function marginChart(items, o: ChartOpts = {}) {
   const sw = o.sw || 34, h = o.h || 90, top = 14, left = 40, right = 12, labelH = 22;
   const mid = top + h, W = left + items.length * sw + right, H = top + h * 2 + labelH + 6;
   const max = o.max || Math.max(3, ...items.map((i) => Math.abs(i.value)));
@@ -95,7 +101,7 @@ function marginChart(items, o = {}) {
 }
 
 /* ---- line: one value per slot, broken where there's no data ---- */
-function lineChart(items, o = {}) {
+function lineChart(items, o: ChartOpts = {}) {
   const sw = o.sw || 30, h = o.h || 140, base = 14, left = 40, right = 40;
   const W = left + items.length * sw + right, H = base + h + 26;
   const vals = items.map((i) => i.value).filter((v) => v != null);
@@ -104,7 +110,7 @@ function lineChart(items, o = {}) {
   const every = Math.max(1, Math.ceil(46 / sw));
   let g = "";
   [0, 0.5, 1].forEach((f) => { const v = lo + (max - lo) * f; g += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${CC.rule}"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${chEsc(chFmt(Math.round(v * 10) / 10))}</text>`; });
-  let seg = [];
+  let seg: any[] = [];
   const flush = () => { if (seg.length > 1) g += `<polyline points="${seg.join(" ")}" fill="none" stroke="${CC.navy}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; seg = []; };
   items.forEach((it, i) => { const cx = left + i * sw + sw / 2; if (it.value == null) flush(); else seg.push(`${cx},${y(it.value)}`); });
   flush();
@@ -120,7 +126,7 @@ function lineChart(items, o = {}) {
 }
 
 /* ---- two series on one chart: a = columns on the left axis, b = line on the right axis. items = [{short, label, a|null, b|null, tip}] ---- */
-function dualSeriesChart(items, o = {}) {
+export function dualSeriesChart(items, o: ChartOpts = {}) {
   const sw = o.sw || 34, h = o.h || 130, base = 14, left = 44, right = 44, labelH = 22;
   const W = left + items.length * sw + right, H = base + h + labelH + 6;
   const maxA = niceMax(Math.max(...items.map((i) => i.a || 0), 1)), maxB = niceMax(Math.max(...items.map((i) => i.b || 0), 1));
@@ -138,7 +144,7 @@ function dualSeriesChart(items, o = {}) {
     if (i % every === 0) g += `<text x="${cx}" y="${base + h + 16}" text-anchor="middle">${chEsc(it.short || it.label)}</text>`;
     g += `<rect x="${left + i * sw}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [it.label])}/>`;
   });
-  let seg = [];
+  let seg: any[] = [];
   const flush = () => { if (seg.length > 1) g += `<polyline points="${seg.join(" ")}" fill="none" stroke="${CC.navy}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; seg = []; };
   items.forEach((it, i) => { const cx = left + i * sw + sw / 2; if (it.b == null) flush(); else seg.push(`${cx},${yB(it.b)}`); });
   flush();
@@ -148,7 +154,7 @@ function dualSeriesChart(items, o = {}) {
 }
 
 /* ---- win % line (0–100) with events-entered bars underneath and medal dots: items = [{short, label, value|null, events, medals, tip}] ---- */
-function winLineChart(items, o = {}) {
+export function winLineChart(items, o: ChartOpts = {}) {
   const sw = o.sw || 34, h = o.h || 120, barH = o.barH || 44, base = 14, left = 40, right = 30, gap = 10, labelH = 22;
   const medalRows = [["g", "1st", CC.gold], ["s", "2nd", CC.silver], ["b", "3rd", CC.bronze]].filter(([k]) => items.some((i) => i.medals?.[k]));
   const W = left + items.length * sw + right;
@@ -162,7 +168,7 @@ function winLineChart(items, o = {}) {
   g += `<line x1="${left}" x2="${W - right}" y1="${barBase}" y2="${barBase}" stroke="${CC.rule}"/>`;
   axR += `<text x="${W - right + 6}" y="${barBase + 4}">0</text><text x="${W - right + 6}" y="${barTop + 4}">${maxE}</text>`;
   if (o.ref) g += `<line x1="${left}" x2="${W - right}" y1="${y(o.ref.value)}" y2="${y(o.ref.value)}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
-  let seg = [];
+  let seg: any[] = [];
   const flush = () => { if (seg.length > 1) g += `<polyline points="${seg.join(" ")}" fill="none" stroke="${CC.navy}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; seg = []; };
   items.forEach((it, i) => { const cx = left + i * sw + sw / 2; if (it.value == null) flush(); else seg.push(`${cx},${y(it.value)}`); });
   flush();
@@ -180,7 +186,7 @@ function winLineChart(items, o = {}) {
 }
 
 /* ---- stacked columns: items = [{label, parts:{key:n}, tip}] ---- */
-function stackedColumns(items, keys, colours, o = {}) {
+function stackedColumns(items, keys, colours, o: ChartOpts = {}) {
   const sw = o.sw || 30, h = o.h || 150, base = 14, left = 40, right = 12;
   const W = left + items.length * sw + right, H = base + h + 26;
   const totals = items.map((i) => keys.reduce((a, k) => a + (i.parts[k] || 0), 0));
@@ -201,7 +207,7 @@ function stackedColumns(items, keys, colours, o = {}) {
 
 /* ---- finishing positions over time: one dot per tournament (rank 1 at the top), x = season ----
    entries = [{season, rank, group, tip:[...], href}], seasons = chronological list covering the range */
-function placementChart(entries, seasons, o = {}) {
+export function placementChart(entries, seasons, o: ChartOpts = {}) {
   const sw = o.sw || 34, h = 190, base = 16, left = 40, right = 12;  // left: fixed rank-label gutter, kept on screen while the plot scrolls
   const idx = Object.fromEntries(seasons.map((s, i) => [s, i]));
   const ranked = entries.filter((e) => e.rank != null && idx[e.season] != null);
@@ -214,7 +220,7 @@ function placementChart(entries, seasons, o = {}) {
   const tx = W - right + 6;
   [1, 3, 5, 10, 20, 40, 80].filter((t) => t <= maxRank).forEach((t) => { g += `<line x1="${left}" x2="${W - right}" y1="${ys(t)}" y2="${ys(t)}" stroke="${CC.rule}"/>`; ax += `<text x="${left - 6}" y="${ys(t) + 4}" text-anchor="end">${t}</text>`; });
   seasons.forEach((s, i) => { if (i % every === 0) g += `<text x="${left + i * sw + sw / 2}" y="${base + h + 18}" text-anchor="middle">${chEsc(s.length === 7 ? s.slice(2) : s)}</text>`; });
-  const seen = {};
+  const seen: Record<string, any> = {};
   ranked.sort((a, b) => b.rank - a.rank).forEach((e) => {
     const i = idx[e.season], k = seen[e.season] = (seen[e.season] || 0) + 1;
     const cx = left + i * sw + sw / 2 + (((k - 1) % 4) - 1.5) * 6, cy = ys(e.rank), col = e.colour || CC.navy, ring = e.rank === 1 ? "#f2c94c" : e.rank === 2 ? "#d5d9de" : e.rank === 3 ? "#d9a577" : CC.paper;  // podium dots keep their gender fill and get a medal ring
@@ -228,7 +234,7 @@ function placementChart(entries, seasons, o = {}) {
 }
 
 /* ---- thin segmented rows: [{label (html), parts:[{n, colour, name}], total?, text, tip}] ---- */
-function segmentRows(rows, o = {}) {
+export function segmentRows(rows, o: ChartOpts = {}) {
   const max = Math.max(...rows.map((r) => r.parts.reduce((a, p) => a + p.n, 0)), 1);
   const barPx = o.barPx || 320, tall = !!o.tall;
   return `<div class="seg-rows${tall ? " tall" : ""}">${rows.map((r) => {
@@ -241,12 +247,12 @@ function segmentRows(rows, o = {}) {
 }
 
 /* ---- lollipop rows: [{label (html), value 0..1, text, tip}] ---- */
-function lollipopRows(rows) {
+export function lollipopRows(rows) {
   return `<div class="lolli">${rows.map((r) => `<div class="lolli-row"><span class="seg-l">${r.label}</span><div class="lolli-track" ${tipAttr(r.tip)}><b style="width:${r.value * 100}%"></b><i style="left:${r.value * 100}%"></i></div><span class="seg-v">${chEsc(r.text)}</span></div>`).join("")}</div>`;
 }
 
 /* ---- bubble scatter: points = [{x, y(0..1), r, href, tip, colour}] ---- */
-function scatterChart(points, o = {}) {
+function scatterChart(points, o: ChartOpts = {}) {
   const W = o.w || 760, H = o.h || 320, L = 48, R = 16, T = 12, B = 40;
   const pts = points.filter((p) => p.x > 0);
   if (!pts.length) return "";

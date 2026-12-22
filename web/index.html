@@ -19,8 +19,7 @@
 <meta property="og:title" content="UK Ultimate Results">
 <meta property="og:description" content="UK Ultimate Frisbee results: tournaments, standings, clubs and stats, by season and division.">
 <meta name="theme-color" content="#0a1224">
-<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1797897560">
+<link rel="preload" href="./src/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script data-goatcounter="https://ukultimate-results.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
@@ -37,18 +36,6 @@
 </div></header>
 <main id="app" aria-live="polite"><p class="loading">Loading results…</p><noscript><p>UK Ultimate Results is an unofficial archive of UK Ultimate Frisbee tournament results, standings, clubs and stats. It needs JavaScript to run.</p></noscript></main>
 <footer>Unofficial site, not run by or endorsed by UK Ultimate. Results are compiled from published tournament spreadsheets by automated extraction, so gaps and errors are possible.<br>Small print: this site counts visits with <a href="https://www.goatcounter.com/" rel="noopener">GoatCounter</a>, a privacy-friendly counter that doesn’t use cookies, doesn’t store anything on your device and doesn’t follow you around other sites. It only counts anonymous page visits.</footer>
-<script src="vendor/sql-wasm.js"></script>
-<script src="charts.js?v=1797897560"></script>
-<script src="js/core.js?v=1797897560"></script>
-<script src="js/filters.js?v=1797897560"></script>
-<script src="js/shared.js?v=1797897560"></script>
-<script src="js/pages/home.js?v=1797897560"></script>
-<script src="js/pages/tournament.js?v=1797897560"></script>
-<script src="js/pages/seasons.js?v=1797897560"></script>
-<script src="js/pages/clubs.js?v=1797897560"></script>
-<script src="js/pages/h2h.js?v=1797897560"></script>
-<script src="js/pages/stats.js?v=1797897560"></script>
-<script src="js/pages/about.js?v=1797897560"></script>
-<script src="js/router.js?v=1797897560"></script>
+<script type="module" src="./src/main.ts"></script>
 </body>
 </html>
