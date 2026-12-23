@@ -396,6 +396,9 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
   await show("One-point wins");
   assert.equal(await page.locator("#f-close tbody tr").first().locator("td.num").first().innerText(), String(top.w));
   assert.match(await page.locator("#f-close .pager-nav span").innerText(), /^1 to 20 of /);
+  await show("Seconds beat firsts");  // however the two sides are named
+  const firsts = await page.locator("#f-seconds tbody").textContent();
+  for (const pair of ["Hooves Reserves beat Hooves", "Reading Juniors B beat Reading Juniors A", "Black Sheep 2 beat Black Sheep Open"]) assert.ok(firsts.includes(pair), pair);
   for (const [name, id] of [["Dynasties", "#f-runs"], ["Seconds beat firsts", "#f-seconds"], ["Unbeaten champions", "#f-unbeaten"]]) {
     await show(name);
     assert.ok(await page.locator(`${id} tbody tr:visible`).count(), id);
@@ -403,7 +406,9 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
   await page.fill("#chain-find", "warwick 1");
   const options = await page.locator(".chain-pick .hits button").allInnerTexts();
   assert.ok(options.some((o) => /Women/.test(o)) && options.some((o) => /Mixed/.test(o)), options.join());
+  assert.ok(options.every((o) => /Warwick/.test(o.split("\n")[1] || "")), "each match names its club: " + options.join());
   await page.locator(".chain-pick .hits button", { hasText: "Women" }).first().click();
+  assert.match(await page.locator("#chain-tag").innerText(), /Warwick University/);
   const steps = page.locator("#chain-out .chain li");
   assert.ok(await steps.count() >= 2);  // the chosen team, any in between, then the champions
   assert.match(await steps.first().innerText(), /^Warwick 1\s+beat\s/);
