@@ -358,10 +358,14 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
     JOIN teams m ON m.id = CASE WHEN g.home_score > g.away_score THEN g.home_team_id ELSE g.away_team_id END
     WHERE ABS(g.home_score - g.away_score) = 1 AND MAX(g.home_score, g.away_score) > 1 AND g.home_team_id != g.away_team_id
     AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL GROUP BY m.id ORDER BY w DESC LIMIT 1`);
+  const show = (name) => page.getByRole("tab", { name }).click();
+  await show("One-point wins");
   assert.equal(await page.locator("#f-close tbody tr").first().locator("td.num").first().innerText(), String(top.w));
-  for (const id of ["#f-runs", "#f-unbeaten", "#f-seconds"]) assert.ok(await page.locator(`${id} tbody tr`).count(), id);
-  const tableY = async (id) => (await page.locator(`${id} table`).boundingBox()).y;
-  assert.ok(Math.abs(await tableY("#f-unbeaten") - await tableY("#f-close")) < 2, "side by side tables start level");
+  assert.match(await page.locator("#f-close .pager-nav span").innerText(), /^1 to 20 of /);
+  for (const [name, id] of [["Dynasties", "#f-runs"], ["Seconds beat firsts", "#f-seconds"], ["Unbeaten champions", "#f-unbeaten"]]) {
+    await show(name);
+    assert.ok(await page.locator(`${id} tbody tr:visible`).count(), id);
+  }
   await page.fill("#chain-find", "warwick 1");
   const options = await page.locator(".chain-pick .hits button").allInnerTexts();
   assert.ok(options.some((o) => /Women/.test(o)) && options.some((o) => /Mixed/.test(o)), options.join());
@@ -375,18 +379,26 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
   assert.match(await page.locator("#chain-tag").innerText(), /Women/);
   assert.match(await page.locator("#f-unbeaten tbody .main a").first().getAttribute("href"), /^#\/team\//);
   const bar = page.locator("#app .fun-lists > .filters");
-  await page.locator("#f-seconds").scrollIntoViewIfNeeded();
+  await page.locator("#f-unbeaten .pager-nav").scrollIntoViewIfNeeded();
   assert.ok((await bar.boundingBox()).y < 100, "filters stay under the header");
   await page.fill("#chain-find", "");
   assert.equal(await page.locator("#chain-out .chain li").count(), 0);
   assert.equal(await page.evaluate(() => location.hash), "#/fun");
   await page.fill("#chain-find", "warwick 1");
   await page.locator(".chain-pick .hits button", { hasText: "Women" }).first().click();
+  // juniors are listed too, and chase their own age group's champions
+  await page.fill("#chain-find", "airbadgers");
+  await page.locator(".chain-pick .hits button", { hasText: "Women · U17" }).first().click();
+  assert.match(await page.locator("#chain-out").innerText(), /U17 Women’s national champions/);
+  await page.fill("#chain-find", "warwick 1");
+  await page.locator(".chain-pick .hits button", { hasText: "Women" }).first().click();
   // a row opens to what its figure counts
-  for (const id of ["#f-unbeaten", "#f-close"]) {
+  for (const [name, id] of [["Unbeaten champions", "#f-unbeaten"], ["One-point wins", "#f-close"]]) {
+    await show(name);
     const row = page.locator(`${id} tbody tr`).first();
     assert.ok(await row.locator(".drill ul").isHidden());
     await row.locator(".drill summary").click();
+    await row.locator(".drill li").first().waitFor();  // filled when first opened
     assert.equal(await row.locator(".drill li").count(), Number(await row.locator("td.num").first().innerText()), id);
   }
   const all = await page.locator("#f-close tbody").innerText();
@@ -395,7 +407,8 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
   await page.locator("#app .filter-toggle").click();
   await page.locator('#app .filters [data-seg="gender"][data-v="women"]').click();
   await page.waitForFunction((was) => document.querySelector("#f-close tbody")?.innerText !== was, all);
-  assert.doesNotMatch(await page.locator("#f-unbeaten tbody").innerText(), /\b(Open|Men|Mixed)\b/);
+  assert.doesNotMatch(await page.locator("#f-close tbody").innerText(), /\b(Open|Men|Mixed)\b/);
+  assert.equal(await page.getByRole("tab", { name: "One-point wins" }).getAttribute("aria-selected"), "true");  // the tab survives too
   assert.match(await page.evaluate(() => location.hash), /team=\d+/);  // the chosen team survives a filter change
   assert.equal(await page.locator("#chain-find").inputValue(), "Warwick 1");
   assert.deepEqual(page.problems, []);

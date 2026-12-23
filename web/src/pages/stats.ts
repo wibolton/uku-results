@@ -1,11 +1,10 @@
 import { L, app, cap, divClass, esc, fmt, gd, label, noMatches, nonSenior, pct, q, recordBar, sect } from "../core";
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSql } from "../filters";
-import { duelRow, h2hLink, pairList, withDraws } from "../shared";
+import { bindTabs, duelRow, h2hLink, initPager, pairList, paged, tabbed, withDraws } from "../shared";
 import { tournaments } from "./home";
 import { clubs, team } from "./clubs";
 /* Page: stats. */
 
-const STATS_TAB: Record<string, any> = {};  // section key -> index of the tab last chosen (the key stays the same when switching clubs / teams)
 export function stats({ query }) {
   const f = filterSql(query);
   const base = f.params;
@@ -37,23 +36,11 @@ export function stats({ query }) {
     : q(`SELECT c.id, c.name, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(*) g FROM club_results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY c.id ORDER BY w DESC, CAST(w AS REAL) / g DESC`, ct.p);
-  /* One list at a time: a section with a row of tabs and a panel per tab. */
-  const tabbed = (title, key, panels, tool = "") => {
-    const cur = Math.min(STATS_TAB[key] || 0, panels.length - 1);  // the tab picked last time, so changing a filter doesn't reset it
-    return `<section class="tabs" data-key="${key}" aria-label="${title}">
-    <div class="tablist" role="tablist">${panels.map((p, i) => `<button type="button" role="tab" data-tab="${i}" class="${i === cur ? "on" : ""}" aria-selected="${i === cur}">${p.tab}</button>`).join("")}</div>${tool}
-    ${panels.map((p, i) => `<div class="tab-panel" data-panel="${i}" role="tabpanel"${i === cur ? "" : " hidden"}>${p.note ? `<p class="note">${p.note}</p>` : ""}${p.body}</div>`).join("")}</section>`;
-  };
   const unit = byTeam ? "Team" : "Club";
   const none = noMatches("results");
 
-  // Ranked lists show 20 per page with Previous / Next (see initPager).
-  const PER = 20;
-  const more = (rows, html) => rows.length > PER
-    ? `<div class="pager" data-per="${PER}">${html}<div class="pager-nav"><button type="button" data-dir="-1">Previous</button><span></span><button type="button" data-dir="1">Next</button></div></div>`
-    : html;
   /* Leaderboard: rank, name, a bar for the ranked figure, then the figures. cols: [[title, (row) => html, extra class], ...]; the first column is the one ranked. */
-  const board = (rows, bar, cols) => (rows.length ? more(rows, `<table class="rows board"><thead><tr><th class="n rank">#</th><th>${unit}</th><th class="bar-c hide-s"><span class="sr">Chart</span></th>${cols.map(([t, , c]) => `<th class="n ${c || ""}">${t}</th>`).join("")}</tr></thead><tbody>
+  const board = (rows, bar, cols) => (rows.length ? paged(rows, `<table class="rows board"><thead><tr><th class="n rank">#</th><th>${unit}</th><th class="bar-c hide-s"><span class="sr">Chart</span></th>${cols.map(([t, , c]) => `<th class="n ${c || ""}">${t}</th>`).join("")}</tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${who(r)}</td><td class="bar-c hide-s">${bar(r)}</td>${cols.map(([, f, c], ci) => `<td class="n num ${ci ? "dim " : ""}${c || ""}">${f(r)}</td>`).join("")}</tr>`).join("")}</tbody></table>`) : none);
   const maxPod = Math.max(...titles.map((r) => r.podium), 1), maxG = Math.max(...most.map((r) => r.g), 1);
   const medalBar = (r) => `<span class="mbar" style="width:${(r.podium / maxPod) * 100}%" aria-hidden="true">${[["g", r.gold], ["s", r.silver], ["b", r.bronze]].map(([c, n]) => (n ? `<i class="${c}" style="flex:${n}"></i>` : "")).join("")}</span>`;
@@ -123,7 +110,7 @@ export function stats({ query }) {
     if (!box || box.firstChild) return;
     const { rows, row } = loadRivals();
     if (!rows.length) { box.innerHTML = none; return; }
-    box.innerHTML = more(rows, '<div class="duels"></div>');
+    box.innerHTML = paged(rows, '<div class="duels"></div>');
     const list = box.querySelector<HTMLElement>(".duels")!, draw = (from, to) => {  // ranked down the first column, then the second
       const html = rows.slice(from, to).map((r, i) => row(r, from + i + 1)), half = Math.ceil(html.length / 2);
       list.innerHTML = `<div>${html.slice(0, half).join("")}</div><div>${html.slice(half).join("")}</div>`;
@@ -131,36 +118,7 @@ export function stats({ query }) {
     const pager = box.querySelector<HTMLElement>(".pager");
     if (pager) initPager(pager, { total: rows.length, draw }); else draw(0, rows.length);
   };
-  app.querySelectorAll<HTMLElement>(".tabs").forEach((sec) => sec.querySelector<HTMLElement>(".tablist")!.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]"); if (!btn) return;
-    STATS_TAB[sec.dataset.key!] = +btn.dataset.tab!;
-    sec.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
-    sec.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
-    fillRivals();
-  }));
-  app.querySelectorAll<HTMLElement>(".pager").forEach((el) => initPager(el));
+  bindTabs(fillRivals);
   fillRivals();
   bindFilters();
-}
-/* Pages through a list, PER rows at a time. Table rows are all in the page and hidden or shown; a `lazy` list
-   ({ total, draw(from, to) }) builds only the rows on screen. */
-function initPager(el: HTMLElement, lazy?: { total: number; draw: (from: number, to: number) => void }) {
-  let items: HTMLElement[] = lazy ? [] : [...el.querySelectorAll<HTMLElement>("tbody > tr")];
-  const per = +el.dataset.per!, total = lazy ? lazy.total : items.length, pages = Math.ceil(total / per);
-  const nav = el.querySelector<HTMLElement>(".pager-nav")!, label = nav.querySelector<HTMLElement>("span")!;
-  let p = 0;
-  const show = () => {
-    items.forEach((it, i) => { it.hidden = i < p * per || i >= (p + 1) * per; });
-    if (lazy) lazy.draw(p * per, (p + 1) * per);
-    label.textContent = `${fmt(p * per + 1)} to ${fmt(Math.min(total, (p + 1) * per))} of ${fmt(total)}`;
-    nav.querySelector<HTMLButtonElement>('[data-dir="-1"]')!.disabled = p === 0;
-    nav.querySelector<HTMLButtonElement>('[data-dir="1"]')!.disabled = p >= pages - 1;
-  };
-  nav.addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-dir]"); if (!b) return;
-    p = Math.min(pages - 1, Math.max(0, p + +b.dataset.dir!)); show();
-    if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
-  });
-  el.addEventListener("resort", () => { items = [...el.querySelectorAll<HTMLElement>("tbody > tr")]; p = 0; show(); });
-  show();
 }
