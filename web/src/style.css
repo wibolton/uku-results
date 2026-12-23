@@ -409,6 +409,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .bk-svg .bk-box { fill: #fff; stroke: var(--lost); } .bk-svg .bk-div { stroke: var(--rule); }
 .bk-svg .bk-box.final { stroke: var(--navy); stroke-width: 2; }
 .bk-svg .bk-line { fill: none; stroke: var(--drawn); stroke-width: 1.5; }
+.bk-svg .bk-line.lost { stroke-dasharray: 3 4; }
 .bk-svg .bk-team { cursor: pointer; } .bk-svg .bk-team rect { fill: transparent; }
 .bk-svg .bk-team.win text { font-weight: 700; } .bk-svg .bk-team.lose text { fill: var(--muted); }
 .bk-svg .bk-team:focus-visible { outline: none; } .bk-svg .bk-team:focus-visible rect { stroke: var(--open); stroke-width: 2; }
