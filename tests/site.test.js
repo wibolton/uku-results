@@ -184,6 +184,16 @@ test("a final followed by several play-offs is still drawn as the final", async 
   assert.deepEqual(page.problems, []);
 });
 
+test("bracket teams are numbered by the position they play from", async () => {
+  // event 780: Manchester (1) beats Newcastle (4), then meets Durham as 1 v 2
+  const { id } = await openData("SELECT id FROM tournaments WHERE id = 780");
+  if (!id) return;  // not in this data
+  const page = await open(main.url + `#/tournament/${id}`);
+  const final = await page.locator(".bk-game:has(.bk-box.final) .bk-seed").allTextContents();
+  assert.deepEqual(final, ["1", "2"]);
+  assert.deepEqual(page.problems, []);
+});
+
 test("a rematch in a knockout stage is listed both times", async () => {
   // the same two teams meeting twice under one game code are two games, not a duplicate
   const g = await openData(`SELECT tournament_id id FROM games WHERE stage = 'bracket' AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
