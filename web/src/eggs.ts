@@ -30,9 +30,9 @@ function throwDisc(from: HTMLElement) {
   disc.setAttribute("aria-hidden", "true");
   const far = document.documentElement.clientWidth - x + 80;
   const at = (dx: number, dy: number, tilt: number) => ({ transform: `translate(${x - 24 + dx}px, ${y - 12 + dy}px) rotate(${tilt}deg)` });
-  disc.animate([at(0, 0, -14), { ...at(far * 0.45, 46, -4), offset: 0.45 }, at(far, 6, 12)], { duration: 1300, easing: "cubic-bezier(.25,.6,.55,1)", fill: "both" })
+  disc.animate([at(0, 0, -14), { ...at(far * 0.45, 46, -4), offset: 0.45 }, at(far, 6, 12)], { duration: 2600, easing: "cubic-bezier(.25,.6,.55,1)", fill: "both" })
     .finished.then(() => done(disc), () => done(disc));
-  disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: 8 });
+  disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: 15 });
 }
 const slash = document.querySelector<HTMLElement>(".slash");
 slash?.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") throwDisc(slash); });
