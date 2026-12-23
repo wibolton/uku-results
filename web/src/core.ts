@@ -1,5 +1,6 @@
 import type { Database } from "sql.js";
 import { CC } from "./charts";
+import { DISC } from "./eggs";
 import { tournaments } from "./pages/home";
 import { series } from "./pages/series";
 import { tournament } from "./pages/tournament";
@@ -79,7 +80,7 @@ export const recordText = ({ w = 0, d = 0, l = 0 }) => (d ? `${w}–${d}–${l}`
 export const emptyState = (text, links: string[][] = []) => `<div class="empty"><p>${text}</p>${links.length ? `<p class="empty-links">${links.map(([t, h]) => `<a href="${h}">${esc(t)}</a>`).join("")}</p>` : ""}</div>`;
 export const clearHref = () => "#/" + parseHash().parts.map(encodeURIComponent).join("/") + "?clear=1";
 export const noMatches = (what) => emptyState(`No ${what} match these filters.`, [["Clear filters", clearHref()]]);
-export const notFound = (what) => { app.innerHTML = `<div class="pagehead"><h1>${esc(what)} not found</h1></div>` + emptyState("The link may be old or mistyped. Try searching, or start from one of these.", [["Tournaments", "#/series"], ["Clubs", "#/clubs"], ["Home", "#/"]]); };
+export const notFound = (what) => { app.innerHTML = `<div class="pagehead"><h1>Turnover</h1><div class="turnover">${DISC}</div></div>` + emptyState(`${esc(what)} not found. The link may be old or mistyped. Try searching, or start from one of these.`, [["Tournaments", "#/series"], ["Clubs", "#/clubs"], ["Home", "#/"]]); };
 
 /* Text search matches from the start of a word, so "men" finds Men / Men's but not Women. */
 const WORD_PREFIX = (t) => [`${t}%`, `% ${t}%`, `%-${t}%`, `%(${t}%`, `%/${t}%`];

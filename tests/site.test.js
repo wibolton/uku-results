@@ -266,7 +266,7 @@ test("an event page lists every winner and never promotes a lower division", asy
   assert.ok(await page.locator('#finder .results a[href^="#/series/"]').count() > 0, "events are searchable");
   await page.keyboard.press("Escape");
   await go(page, "#/series/no-such-event");
-  assert.match(await page.locator("#app h1").innerText(), /not found/i);
+  assert.match(await page.locator("#app").innerText(), /not found/i);
   assert.deepEqual(page.problems, []);
 });
 
@@ -351,7 +351,7 @@ test("unknown addresses say so and offer a way out", async () => {
   const page = await open(main.url);
   for (const h of ["#/nope", "#/tournament/99999999", "#/club/99999999", "#/season/1066-67"]) {
     await go(page, h);
-    assert.match(await page.locator("#app h1").innerText(), /not found/i, h);
+    assert.match(await page.locator("#app").innerText(), /not found/i, h);
     assert.ok(await page.locator("#app .empty-links a").count(), h);
   }
   assert.deepEqual(page.problems, []);
@@ -585,4 +585,34 @@ test("identical output to the baseline site", { skip: !BASELINE_DIR && "set BASE
     assert.equal(a[k].text, b[k].text, `${k} page text differs from baseline`);
   }
   await a.page.close(); await b.page.close();
+});
+
+test("the logo slash throws a disc without leaving the page", async () => {
+  const page = await open(main.url + "#/about");
+  await page.locator(".slash").click();
+  await page.waitForSelector(".thrown");
+  assert.equal(await page.evaluate(() => location.hash), "#/about");
+  await page.waitForSelector(".thrown", { state: "detached" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".slash").press("Enter");
+  assert.equal(await page.locator(".huck").innerText(), "Huck!");
+  assert.equal(await page.locator(".thrown").count(), 0);
+  await page.locator(".brand").click();
+  await page.waitForFunction(() => location.hash === "#/");
+  assert.deepEqual(page.problems, []);
+});
+
+test("the Warwick title wakes a bear, and only there", async () => {
+  const w = await openData("SELECT id FROM clubs WHERE name = 'Warwick University'");
+  const page = await open(main.url + `#/club/${w.id}`);
+  assert.equal(await page.locator("#app h1").innerText(), "Warwick University");
+  await page.locator("#app h1 button").hover();
+  await page.waitForSelector("#app .den .bear");
+  await page.waitForSelector("#app .den", { state: "detached" });
+  await page.locator("#app h1 button").press("Enter");
+  await page.waitForSelector("#app .den .bear");
+  const other = await openData("SELECT id FROM clubs WHERE name = 'Sheffield University'");
+  await go(page, `#/club/${other.id}`);
+  assert.equal(await page.locator("#app h1 button").count(), 0);
+  assert.deepEqual(page.problems, []);
 });

@@ -58,8 +58,10 @@ main:focus, section:focus { outline: none; }
 .top-in { max-width: calc(1280px + 2 * var(--gut)); margin: 0 auto; padding: 0 var(--gut); height: var(--bar-h); display: flex; align-items: center; }
 .top a, .top button { text-decoration: none; }
 .brand { font: 700 23px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.brand::before { content: ""; width: 9px; height: 22px; background: var(--lime); transform: var(--slant); margin: 0 7px 0 3px; transition: transform .2s; }
-.brand:hover::before { transform: var(--slant) scaleX(1.7); }
+/* The logo slash is its own button (a hidden extra). Its tap area is wider than the mark and reaches into the gutter, so the logo sits where it did. */
+.slash { flex: none; width: 36px; height: 100%; margin-left: -10px; padding: 0 0 0 4px; background: none; border: 0; display: flex; align-items: center; cursor: default; }
+.slash::before { content: ""; width: 9px; height: 22px; margin-left: 9px; background: var(--lime); transform: var(--slant); transition: transform .2s; }
+.slash:hover::before, .slash:has(+ .brand:hover)::before { transform: var(--slant) scaleX(1.7); }
 .brand span { font-weight: 500; }
 .unofficial { font-style: normal; font-size: 12px; color: var(--on-navy); margin-left: 10px; }
 .top nav { display: flex; height: 100%; margin-left: 28px; }
@@ -544,5 +546,35 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .h2h-side b { margin-top: 0; }
   .h2h-facts { gap: 12px 32px; } .h2h-facts > :last-child { margin-left: 0; } .h2h-facts > :last-child .form { justify-content: flex-start; }
   .h2h-hl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* Hidden extras (eggs.ts). None of them take clicks or move the page. */
+.disc { display: block; width: 100%; height: auto; }
+.thrown { position: fixed; left: 0; top: 0; width: 48px; color: var(--lime); z-index: 40; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(10, 18, 60, .35)); }
+.huck { position: fixed; z-index: 40; pointer-events: none; background: var(--lime); color: var(--navy); font: 700 18px/1 var(--display); padding: 6px 10px; }
+.turnover ellipse[fill="none"] { stroke: var(--lime); stroke-opacity: 1; }
+.turnover { width: 72px; color: var(--navy); margin-top: 8px; animation: turnover 1.6s ease-in both; }
+@keyframes turnover {
+  0% { transform: translate(-60px, -90px) rotate(-30deg); opacity: 0; }
+  40% { transform: translate(0, 0) rotate(8deg); opacity: 1; }
+  55% { transform: translate(8px, -12px) rotate(-14deg); }
+  70% { transform: translate(12px, 0) rotate(9deg); }
+  82% { transform: translate(12px, -3px) rotate(-5deg); }
+  92% { transform: translate(12px, 0) rotate(2deg); }
+  100% { transform: translate(12px, 0) rotate(0); }
+}
+.title-btn { font: inherit; color: inherit; letter-spacing: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: default; }
+.head { position: relative; }
+.den { position: absolute; bottom: 0; width: 140px; height: 110px; overflow: hidden; pointer-events: none; z-index: 2; }
+.den-bear { position: absolute; left: 0; bottom: 0; width: 90px; animation: bear-peek 3.2s ease-in-out both; }
+.bear { display: block; width: 100%; }
+.paws { position: absolute; left: 6px; right: 6px; bottom: 0; display: flex; justify-content: space-between; }
+.paw { width: 26px; }
+.den-disc { position: absolute; left: 66px; bottom: 30px; width: 46px; color: var(--lime); animation: bear-catch 3.2s ease-out both; }
+@keyframes bear-peek { 0%, 100% { transform: translateY(100%); } 20%, 45% { transform: translateY(18%); } 55% { transform: translateY(0); } 62%, 82% { transform: translateY(12%); } }
+@keyframes bear-catch {
+  0%, 25% { transform: translate(80px, -55px) rotate(20deg); opacity: 0; }
+  30% { opacity: 1; }
+  52%, 82% { transform: translate(0, 0) rotate(-8deg); opacity: 1; }
+  100% { transform: translate(0, 100px) rotate(-8deg); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
