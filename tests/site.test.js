@@ -170,6 +170,7 @@ test("a final followed by several play-offs is still drawn as the final", async 
   const heads = await page.locator(".bk-round").allTextContents();
   assert.deepEqual(heads, ["Quarter-finals", "Semi-finals", "Final", "Play-offs", "Play-offs"]);
   assert.equal(await page.locator(".bk-champ").count(), 1);
+  assert.ok(await page.locator(".bk-line.lost").count(), "no dotted line out of the final");
   assert.deepEqual(page.problems, []);
 });
 

@@ -132,13 +132,14 @@ function bracketForest(gs, rankOf) {
     return lo === 1 && hi === 2 ? "" : lo === 3 && hi === 4 ? "3rd place" : hi === lo + 1 ? `${ordinal(lo)} place` : "";
   };
 
-  // Lines: only the winner's path, from the game it won to its next game.
+  // Lines: the winner's path to its next game. Where the winner doesn't play again, a dotted line follows the loser instead.
   let wins = "", boxes = "";
   const link = (c, n, t) => {
     const x1 = c.x + BW, y1 = rowY(c, t), x2 = n.x, y2 = rowY(n, t), xm = (x1 + x2) / 2;
     if (x2 <= x1) return;
     const lost = !won(t, c.g), d = `M${x1} ${y1} H${xm} V${y2} H${x2}`;
-    if (!lost) wins += `<path class="bk-line" data-team="${t}" d="${d}"/>`;
+    if (lost && next(teamsIn(c.g).find((o) => o !== t), c.g)) return;
+    wins += `<path class="bk-line${lost ? " lost" : ""}" data-team="${t}" d="${d}"/>`;
   };
   for (const n of nodes) {
     for (const t of teamsIn(n.g)) { const p = prev(t, n.g), c = p && nodeOf.get(p); if (c) link(c, n, t); }
