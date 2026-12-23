@@ -1,5 +1,6 @@
-import { allSeasons, app, bareName, cap, db, esc, label, q, sect, wordLike, wordMatch } from "./core";
+import { allSeasons, app, bareName, db, esc, label, q, sect, wordLike, wordMatch } from "./core";
 import { tournaments } from "./pages/home";
+import { findClubs, findTeams } from "./names";
 import { allSeries, seasonsIn, seriesHref } from "./pages/series";
 import { tournament } from "./pages/tournament";
 import { seasons } from "./pages/seasons";
@@ -19,18 +20,15 @@ export function noteRecent(parts) {
 export const hit = (href, name, note) => `<a href="${esc(href)}"><span>${name}</span><small>${note}</small></a>`;
 const hitGroup = (title, items) => (items.length ? `<div class="hits" role="group" aria-label="${title}"><h3>${title}</h3>${items.join("")}</div>` : "");
 function searchHtml(text) {
-  const c = wordLike("c.name", text), t = wordLike("t.name", text), tm = wordLike("tm.name", text);
+  const t = wordLike("(t.name || ' ' || COALESCE(t.year, ''))", text);  // names give the season ("2003-04"), so "2004" is matched from the year
   const seasons = allSeasons().filter((s) => /^\d{4}/.test(text) && s.startsWith(text)).reverse().slice(0, 3);
-  const clubs = q(`SELECT c.id, c.name, c.club_type, (SELECT COUNT(*) FROM standings s JOIN teams x ON x.id = s.team_id WHERE x.club_id = c.id) n
-      FROM clubs c WHERE ${c.sql} AND c.id IN (SELECT club_id FROM teams) ORDER BY n DESC, c.name LIMIT 6`, c.params);
-  const teams = q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, (SELECT COUNT(*) FROM standings s WHERE s.team_id = tm.id) n
-      FROM teams tm WHERE ${tm.sql} ORDER BY n DESC, tm.name LIMIT 6`, tm.params);
+  const why = (r) => (r.why ? `<span class="t-sub">${r.why}</span>` : "");
   const ts = q(`SELECT t.id, t.name, t.season FROM tournaments t WHERE ${t.sql} ORDER BY t.year DESC, t.name LIMIT 8`, t.params);
   const words = text.split(/\s+/).filter(Boolean);
   const events = [...allSeries().values()].map((s) => ({ s, n: seasonsIn(s).length })).filter(({ s, n }) => n > 1 && words.every((w) => wordMatch(s.name, w))).sort((a, b) => b.n - a.n).slice(0, 4);
   return hitGroup("Seasons", seasons.map((s) => hit(`#/season/${s}`, esc(s), "Season")))
-    + hitGroup("Clubs", clubs.map((r) => hit(`#/club/${r.id}`, esc(r.name), esc(cap(r.club_type || "club")))))
-    + hitGroup("Teams", teams.map((r) => hit(`#/team/${r.id}`, esc(r.name), sect(r.gender, r.age_category))))
+    + hitGroup("Clubs", findClubs(text).map((r) => hit(`#/club/${r.id}`, esc(r.name) + why(r), esc(r.type))))
+    + hitGroup("Teams", findTeams(text).map((r) => hit(`#/team/${r.id}`, esc(r.name) + why(r), sect(r.gender, r.age_category))))
     + hitGroup("Every year’s winners", events.map(({ s, n }) => hit(seriesHref(s), esc(s.name), `${n} seasons`)))
     + hitGroup("Tournaments", ts.map((r) => hit(`#/tournament/${r.id}`, esc(bareName(r.name, r.season)), esc(r.season || ""))))
     || `<p class="no-hits">Nothing matches “${esc(text)}”. Try fewer words, or just the start of the name.</p>`;

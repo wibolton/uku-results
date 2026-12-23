@@ -88,9 +88,10 @@ export function titlesBlock(query, extraWhere: any[] = [], extraParams: any[] = 
 const med = (n, cls) => `<td class="n num ${n ? "" : "dim"}">${n ? `<span class="${cls}">${n}</span>` : "–"}</td>`;
 /* "By season" rows: one per season the club/team has any entry (games or standings), with medals from the standings. */
 export function seasonRows(whoSql, id, cond, fp, desc) {
+  const results = whoSql === "tm.club_id" ? "club_results" : "results";
   const rows = q(`SELECT t.season, MIN(t.year) y, COUNT(DISTINCT e.tournament_id) events, COUNT(r.team_id) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) - SUM(r.pa) gd
       FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id
-      LEFT JOIN results r ON r.tournament_id = e.tournament_id AND r.team_id = e.team_id
+      LEFT JOIN ${results} r ON r.tournament_id = e.tournament_id AND r.team_id = e.team_id
       WHERE ${whoSql} = ? AND t.season IS NOT NULL ${cond} GROUP BY t.season ORDER BY y ${desc ? "DESC" : ""}, t.season ${desc ? "DESC" : ""}`, [id, ...fp]);
   const medals = Object.fromEntries(q(`SELECT t.season, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze
       FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE ${whoSql} = ? AND t.season IS NOT NULL ${cond} GROUP BY t.season`, [id, ...fp]).map((m) => [m.season, m]));
@@ -126,7 +127,7 @@ export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = 
       FROM club_results r JOIN tournaments t ON t.id = r.tournament_id JOIN clubs c ON c.id = r.club_id
       LEFT JOIN (SELECT tm.club_id, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze
                  FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${f.where} GROUP BY tm.club_id) m ON m.club_id = c.id
-      ${f.where} ${f.where ? "AND" : "WHERE"} r.opp_club_id != r.club_id
+      ${f.where}
       GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${order}`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
   if (!rows.length) return `<p class="note">No clubs with ${minGames} or more recorded games here. Many older events survive only as final standings.</p>`;
   const th = (text, key, cls = "", title = "") => { const on = sort === (key || "win"); return `<th class="n ${cls}${on ? " sorted" : ""}"${on ? ' aria-sort="descending"' : ""}><a href="${qhref("sort", key)}" title="${title || "Sort by " + text}">${text}</a></th>`; };
@@ -144,10 +145,12 @@ export function historyTable(rows, { teams = false } = {}) {
     ${rows.map((h) => `<tr><td class="pl">${place(h.rank)}${h.rank && h.field >= h.rank ? `<small class="hide-m"> of ${h.field}</small>` : ""}</td><td class="main"><span class="mark ${divClass(h.tg)}">${L.t(h.id, h.name, h.season)}</span><span class="t-sub only-s">${esc(h.season)}${teams ? ` · ${name(h)}` : ""}</span></td>
       <td class="hide-s">${L.season(h.season)}</td>${teams ? `<td class="hide-s">${L.teamPage(h.team_id, h.team)}${sect(null, h.ta)}</td>` : ""}<td class="n num">${h.g ? recordText(h) : '<span class="dim" title="No game scores recorded">–</span>'}</td><td class="n num hide-s">${h.g ? gd(h.gd) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table>`, rows.length, 10);
 }
-/* W–D–L, win %, goal difference and finishes for a club or team page, following the page's filters. */
+/* W–D–L, win % and goal difference for a club or team page, following the page's filters. The header has the all-time
+   finishes, so `titles` is only passed when a filter makes them different. */
 export const recordFigures = (total, titles) => figures([
   [recordText({ w: total.w || 0, d: total.d, l: total.l }), total.d ? "Won, drawn, lost" : "Won, lost"], [total.g ? pct(total.w / total.g) : "–", "Win rate"],
-  [total.g ? gd(total.gd) : "–", "Goal difference"], [fmt(total.g), "Games"], [fmt(titles.gold || 0), "First places"], [fmt(titles.podium || 0), "Top-3 finishes"]], "strip");
+  [total.g ? gd(total.gd) : "–", "Goal difference"], [fmt(total.g), "Games"],
+  ...(titles ? [[fmt(titles.gold || 0), "First places"], [fmt(titles.podium || 0), "Top-3 finishes"]] : [])], titles ? "strip" : "strip four");
 /* All-time first, second and third places, for the page header. */
 export const honours = (where, id) => {
   const h = one(`SELECT SUM(s.rank = 1) g, SUM(s.rank = 2) s, SUM(s.rank = 3) b, MIN(t.season) y0, MAX(t.season) y1 FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE ${where} = ?`, [id]);

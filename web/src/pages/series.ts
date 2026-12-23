@@ -49,6 +49,22 @@ export function winnersByYear(s: Series, tier: string | null = null): Row[] {
     return hits.length ? hits : top ? [{ season, missing: true }] : [];
   });
 }
+/* A list of winners (newest first) with an entry wherever the archive has nothing at all for the event: one for each run of
+   missing seasons, between the first and last in the list. `held` are the seasons the event does have. For display only. */
+function withGaps(years: Row[], held: string[]): Row[] {
+  const name = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, "0")}`, have = new Set(held.map((s) => parseInt(s, 10)));
+  return years.flatMap((row, i): Row[] => {
+    const out: Row[] = [row], next = years[i + 1];
+    let run: number[] = [];
+    for (let y = parseInt(row.season, 10) - 1; next && y >= parseInt(next.season, 10); y--) {
+      if (!have.has(y)) { run.push(y); continue; }
+      if (run.length) out.push({ gap: run.length > 1 ? `${name(run[run.length - 1])} to ${name(run[0])}` : name(run[0]) });
+      run = [];
+    }
+    return out;
+  });
+}
+const NO_WINNER = "No winner recorded", NO_RESULTS = "No results here";
 /* Clubs by number of wins in a list of years: [{ id, name, n, last }], most first. Two wins in one season count once. */
 function winCounts(years: Row[]) {
   const by = new Map<any, any>(), seen = new Set<string>();
@@ -75,8 +91,9 @@ function clubRecords(years: Row[]): Row[] {
     .sort((a, b) => b.wins - a.wins || b.finals - a.finals || b.top3 - a.top3 || b.apps - a.apps || a.name.localeCompare(b.name));
 }
 /* A grid of seasons and winners. `current` marks the tournament being viewed. */
-export const winnersRoll = (years: Row[], current?: number) => `<ol class="roll">${years.map((x) => {
-  const body = `<small>${esc(x.season)}${x.part ? ` ${esc(noSplit(x.part))}` : ""}</small><b>${x.champ ? esc(x.champ) : "Not recorded"}</b>`;
+export const winnersRoll = (years: Row[], current?: number, held?: string[]) => `<ol class="roll">${(held ? withGaps(years, held) : years).map((x) => {
+  if (x.gap) return `<li class="none gap"><span><small>${x.gap}</small><b>${NO_RESULTS}</b></span></li>`;
+  const body = `<small>${esc(x.season)}${x.part ? ` ${esc(noSplit(x.part))}` : ""}</small><b${x.champ ? "" : ' class="nowin"'}>${x.champ ? esc(x.champ) : NO_WINNER}</b>`;
   return x.missing ? `<li class="none"><span>${body}</span></li>` : `<li${x.id === current ? ' class="on" aria-current="page"' : ""}><a href="#/tournament/${x.id}">${body}</a></li>`;
 }).join("")}</ol>`;
 
@@ -119,10 +136,11 @@ function seriesPage(slug) {
   }
   const latest = s.events[0], years = winnersByYear(s), counts = winCounts(years), seasons = seasonsIn(s), won = years.find((y) => y.champ);
   const second = (id) => one("SELECT tm.id, tm.name FROM standings s JOIN teams tm ON tm.id = s.team_id WHERE s.tournament_id = ? AND s.rank = 2 LIMIT 1", [id]);
-  const rows = years.map((y) => {
-    if (y.missing) return `<tr><td class="num">${esc(y.season)}</td><td class="dim">Not recorded</td><td class="hide-s"></td><td></td></tr>`;
+  const rows = withGaps(years, seasons).map((y) => {
+    if (y.gap) return `<tr class="gap"><td colspan="4">${y.gap}, ${NO_RESULTS.toLowerCase()}</td></tr>`;
+    if (y.missing) return `<tr><td class="num">${esc(y.season)}</td><td class="dim">${NO_WINNER}</td><td class="hide-s"></td><td></td></tr>`;
     const r = second(y.id);
-    return `<tr><td class="main num"><a href="#/tournament/${y.id}" aria-label="${esc(y.name)}">${esc(y.season)}</a>${y.part ? ` <small class="dim">${esc(noSplit(y.part))}</small>` : ""}</td><td>${y.champ ? `<b>${L.teamPage(y.champ_team, y.champ)}</b>` : '<span class="dim">Not recorded</span>'}</td><td class="hide-s">${r.id ? L.teamPage(r.id, r.name) : '<span class="dim">–</span>'}</td><td class="n num dim">${y.n_teams ? fmt(y.n_teams) : "–"}</td></tr>`;
+    return `<tr><td class="main num"><a href="#/tournament/${y.id}" aria-label="${esc(y.name)}">${esc(y.season)}</a>${y.part ? ` <small class="dim">${esc(noSplit(y.part))}</small>` : ""}</td><td>${y.champ ? `<b>${L.teamPage(y.champ_team, y.champ)}</b>` : `<span class="dim">${NO_WINNER}</span>`}</td><td class="hide-s">${r.id ? L.teamPage(r.id, r.name) : '<span class="dim">–</span>'}</td><td class="n num dim">${y.n_teams ? fmt(y.n_teams) : "–"}</td></tr>`;
   }).join("");
   const recs = clubRecords(years), max = Math.max(...recs.map((r) => r.top3), 1), cell = (n) => `<td class="n num${n ? "" : " dim"}">${n || "–"}</td>`;
   const bar = (r) => (r.top3 ? `<span class="mbar" style="width:${(r.top3 / max) * 100}%" aria-hidden="true">${[["g", r.wins], ["s", r.finals - r.wins], ["b", r.top3 - r.finals]].map(([c, n]) => (n > 0 ? `<i class="${c}" style="flex:${n}"></i>` : "")).join("")}</span>` : "");
@@ -140,7 +158,7 @@ function seriesPage(slug) {
   })
     + `<div class="split wide-main"><section class="sec"><h2>Every winner</h2><table class="rows winners" data-nofilter><thead><tr><th>Season</th><th>Winner</th><th class="hide-s">Runner-up</th><th class="n">Teams</th></tr></thead><tbody>${rows}</tbody></table></section>
       <section class="sec"><h2>Club records</h2>${records}</section></div>`
-    + lower.map((t) => `<section class="sec"><h2>${esc(t)} winners</h2>${winnersRoll(winnersByYear(s, t))}</section>`).join("")
+    + lower.map((t) => `<section class="sec"><h2>${esc(t)} winners</h2>${winnersRoll(winnersByYear(s, t), undefined, seasons)}</section>`).join("")
     + links("Other divisions", others.filter((x) => strip(x, DIVISION_WORD) === strip(s, DIVISION_WORD)))
     + (hasPlace ? links(regional ? "Other regions" : latest.tournament_type === "Tour" ? "Other tours" : "Other venues", others.filter((x) => strip(x, PLACE_PART) === strip(s, PLACE_PART)),
       regional ? '<p class="note">Regional areas have changed over the years, so each one is listed separately.</p>' : "") : "");

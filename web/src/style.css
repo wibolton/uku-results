@@ -1,4 +1,4 @@
-/* UK Ultimate Results: visual system. The reasoning and rules are in docs/design-review.md.
+/* UK Ultimate Results: visual system.
    One device: the slash (--slant), from the logo. Colour always means something: lime = winning / you are here,
    blue / orange / teal = Open / Women / Mixed, gold / silver / bronze = placing, navy = structure.
    Breakpoints: 640px (phone layout, bottom bar) and 1000px (two columns). */
@@ -109,6 +109,7 @@ footer p { margin: 0 0 8px; max-width: 100ch; }
 .vs { font-style: normal; font-weight: 500; color: var(--lime); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; color: var(--on-navy); font-size: 14px; }
 .meta a { color: #fff; text-decoration-color: var(--on-navy); }
+.aka { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 4px; color: #fff; font-size: 15px; overflow-wrap: anywhere; }
 @media (min-width: 1000px) { .head-in { grid-template-columns: minmax(0, 1fr) auto; } .head-aside { min-width: 380px; } }
 
 .figures { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 40px; }
@@ -118,6 +119,7 @@ footer p { margin: 0 0 8px; max-width: 100ch; }
 .figures b span { font-size: inherit; color: inherit; }
 .head .figures span { color: var(--on-navy); }
 .strip { grid-template-columns: repeat(6, auto); justify-content: space-between; margin-top: 32px; }
+.strip.four { grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 64px; }
 
 /* podium: champion large on lime, the rest beneath */
 .podium { list-style: none; margin: 0; padding: 0; font-family: var(--display); font-weight: 600; font-size: 21px; line-height: 1.1; }
@@ -277,6 +279,9 @@ th:last-child, td:last-child { padding-right: 0; }
 .rank { width: 34px; padding-left: 0; padding-right: 8px; color: var(--muted); }
 .pl { width: 1%; white-space: nowrap; } .pl small { color: var(--muted); font-size: 13px; }
 .t-sub { color: var(--muted); font-size: 13px; font-weight: 400; } .t-sub b { font-weight: 500; color: var(--ink); }
+.sheet-names dl > div { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 0 24px; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.sheet-names dt { font-weight: 600; } .sheet-names dd, .sheet-names ul { margin: 0; padding: 0; list-style: none; } .sheet-names dl { margin: 0; max-width: 860px; } .sheet-names dd > .tbl { margin: 0; } .sheet-names dd > .tbl > summary { padding: 0; } .sheet-names dt, .sheet-names a { overflow-wrap: anywhere; }
+.t-sub.under, .t-sub.as, .hits .t-sub { display: block; } .hits a:hover .t-sub, .hits a:focus .t-sub { color: var(--navy); }
 /* the row opens the thing it names; any other link inside it is underlined and sits above */
 .rows tbody tr { position: relative; }
 .rows .main { font-weight: 600; overflow-wrap: anywhere; }
@@ -404,9 +409,14 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .holder small { display: block; font-size: 13px; color: var(--on-navy); margin: 0 6px 8px; } .holder .podium .r1 { margin: 0; }
 .records th.n, .records td.n { padding-left: 6px; padding-right: 6px; } .records th.n:last-child, .records td.n:last-child { padding-right: 0; }
 .winners td:first-child { width: 1%; white-space: nowrap; padding-right: 24px; }
+/* seasons the archive has nothing for: said once per run, quietly */
+.winners .gap td { width: auto; white-space: normal; color: var(--muted); font-size: 13px; }
+.rows.winners tbody tr.gap td { background: none; }
+.roll .gap b { font: 400 14px/1.6 var(--text); }
 .sibs { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 12px 0 0; } .sibs a { font-weight: 600; text-decoration: none; padding-top: 4px; padding-bottom: 4px; } .sibs a:hover { text-decoration: underline; } .sibs .mark::before { top: 7px; }
 
 /* ---- head to head ---- */
+.head h1 .sect { font-size: 14px; line-height: 1.4; color: var(--on-navy); margin-left: 8px; vertical-align: middle; }
 .h2h-board { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 16px; align-items: end; margin-top: 40px; }
 .h2h-side span { display: block; font: 700 24px/1.1 var(--display); overflow-wrap: anywhere; }
 .h2h-side b { display: block; font: 700 clamp(80px, 12vw, 132px)/.85 var(--display); margin-top: 10px; }
@@ -425,7 +435,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 /* ---- charts ---- */
 .chart-wrap { overflow-x: auto; margin: 8px 0; }
 .chart-sticky { display: flex; margin: 12px 0 4px; }
-.chart-sticky > .chart-axis { flex: none; }
+.chart-sticky > .chart-axis { flex: none; background: var(--paper); }
 .chart-sticky > .chart-wrap { flex: 0 1 auto; min-width: 0; margin: 0; }
 .chart { display: block; max-width: none; }
 .chart text { font: 12px var(--text); fill: var(--muted); } .chart text.ink { fill: var(--ink); font-weight: 600; } .chart text.on-medal { fill: var(--ink); font-weight: 700; }
@@ -485,6 +495,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .podium { margin: 0 -6px; } .podium .r1 { font-size: 28px; } .podium li { padding: 5px 18px; } .podium .r1 { padding: 11px 18px; }
   .honours { display: flex; flex-direction: column; } .hon-row b { font-size: 44px; }
   .strip { grid-template-columns: repeat(3, auto); gap: 16px 12px; margin-top: 24px; }
+  .strip.four { grid-template-columns: repeat(2, 1fr); gap: 16px 12px; }
   .pagehead { padding-top: 24px; }
   .yb { height: 64px; } .years li { flex-basis: 45px; } .years li span { margin: 0; }
 
@@ -520,7 +531,17 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .stand-cols table + table thead { display: none; }
 
   #finder { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; } #finder .results { max-height: calc(100dvh - 55px); }
-  .h2h-hl { grid-template-columns: 1fr 1fr; } .hl-v { font-size: 30px; } .h2h-side span { font-size: 20px; }
+  .h2h-hl { grid-template-columns: 1fr 1fr; } .hl-v { font-size: 30px; }
+  /* the title sits in two columns over the two scores, so the scoreboard does not name the sides again */
+  .h2h-title { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 12px; align-items: start; font-size: 30px; overflow-wrap: break-word; }
+  .h2h-title .t-b { text-align: right; } .head h1 .h2h-title .sect { display: block; margin: 4px 0 0; }
+  .h2h-board { margin-top: 24px; }
+  .h2h-side > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* still read out */
+  .sheet-names dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  /* a flat slash over each score ties it to its side of the split bar */
+  .h2h-side::before { content: ""; display: block; width: 36px; height: 8px; margin: 0 0 8px 2px; transform: var(--slant); background: var(--navy); }
+  .h2h-side.r::before { margin: 0 2px 8px auto; background: var(--lime); box-shadow: inset 0 0 0 1px #8fb01e; }
+  .h2h-side b { margin-top: 0; }
   .h2h-facts { gap: 12px 32px; } .h2h-facts > :last-child { margin-left: 0; } .h2h-facts > :last-child .form { justify-content: flex-start; }
   .h2h-hl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }

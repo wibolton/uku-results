@@ -111,24 +111,33 @@ export function filterBar(query, { search = "", only, within, extra = "", extraK
   if (!fields) return s ? `<div class="filters">${s}${clear}</div>` : "";
   return `<div class="filters${filtersOpen ? " open" : ""}">${s}<button type="button" class="filter-toggle" aria-expanded="${filtersOpen}">Filters${active.length ? ` <b>${active.length}</b>` : ""}</button>${active.length ? `<div class="active-f">${active.map(([k, t]) => `<button type="button" data-unset="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}<i aria-hidden="true">×</i></button>`).join("")}</div>` : ""}<div class="filter-fields">${fields}${clear}</div></div>`;
 }
-/* Long tables get a "Filter rows…" box that hides rows not containing the text, except on pages that already have a filter bar. */
+/* The tables one long list is split into (side by side on wide screens, stacked on phones), or just the table itself. */
+const columnsOf = (tb: HTMLTableElement) => { const c = tb.closest(".stand-cols"); return c ? [...c.querySelectorAll("table")] : [tb]; };
+/* Long tables get a "Find a team" box (named after their main column) that hides rows not containing the text, except on pages that already have a filter bar. */
 export function addRowFilters() {
   if (app.querySelector<HTMLElement>(".filters")) return;  // the page already has a filter bar (and maybe its own search box)
+  const done = new Set<HTMLTableElement>();
   app.querySelectorAll<HTMLTableElement>("table:not([data-nofilter])").forEach((tb) => {
-    const rows = [...tb.tBodies[0]?.rows || []];
-    if (rows.length <= 20 || tb.classList.contains("xtab") || tb.closest(".tabs") || tb.previousElementSibling?.classList.contains("rowfilter")) return;
+    if (done.has(tb)) return;
+    const tables = columnsOf(tb), whole = tables.length > 1 ? tb.closest(".stand-cols")! : tb;  // a list split into columns gets one box for all of it
+    tables.forEach((t) => done.add(t));
+    const rows = tables.flatMap((t) => [...t.tBodies[0]?.rows || []]);
+    if (rows.length <= 20 || tb.classList.contains("xtab") || tb.closest(".tabs") || whole.previousElementSibling?.classList.contains("rowfilter")) return;
     const box = document.createElement("div");
     box.className = "rowfilter";
-    box.innerHTML = `<input type="search" placeholder="Filter rows… (${rows.length})" aria-label="Filter rows">`;
+    const at = [...rows[0].cells].findIndex((c) => c.classList.contains("main")), what = tb.tHead?.rows[0]?.cells[at]?.textContent?.replace(/[^A-Za-z ]/g, "").trim().toLowerCase();
+    const find = what ? `Find a ${what}` : "Find in this list";
+    box.innerHTML = `<input type="search" placeholder="${find} (${rows.length})" aria-label="${find}">`;
     const input = box.firstElementChild as HTMLInputElement;
     input.addEventListener("input", () => {
       const t = input.value.trim().toLowerCase();
       let shown = 0;
       tb.closest(".collapsible")?.classList.toggle("filtering", !!t);
-      rows.forEach((r) => { const hit = !t || wordMatch(r.textContent, t); r.hidden = !hit; if (hit) shown++; });
-      input.placeholder = `Filter rows… (${t ? shown + " of " : ""}${rows.length})`;
+      // the cells are matched apart, so a rank and the name after it stay two words
+      rows.forEach((r) => { const hit = !t || wordMatch([...r.cells].map((c) => c.textContent).join(" "), t); r.hidden = !hit; if (hit) shown++; });
+      input.placeholder = `${find} (${t ? shown + " of " : ""}${rows.length})`;
     });
-    tb.before(box);
+    whole.before(box);
   });
 }
 /* Click a column title to sort a table by it (again to reverse). Tables that already sort through the URL (their titles are links) and the grid-style cross tables are left alone. */
@@ -143,14 +152,21 @@ export function addSorting() {
       th.tabIndex = 0;
       th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); th.click(); } });
       th.addEventListener("click", () => {
-        const rows = [...body.rows], vals = new Map(rows.map((r) => [r, (r.cells[ci]?.innerText || "").trim()]));
+        const tables = columnsOf(tb), sizes = tables.map((t) => t.tBodies[0].rows.length);  // a split list sorts as one
+        const rows = tables.flatMap((t) => [...t.tBodies[0].rows]), vals = new Map(rows.map((r) => [r, (r.cells[ci]?.innerText || "").trim()]));
         const numeric = rows.filter((r) => num(vals.get(r)) != null).length > rows.length / 2;
         const dir = th.dataset.dir === "asc" ? "desc" : th.dataset.dir === "desc" ? "asc" : numeric ? "desc" : "asc";
         const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v!.toLowerCase(); };
         rows.sort((a, b) => { const x = key(a), y = key(b); const c = numeric ? (x === y ? 0 : x < y ? -1 : 1) : String(x).localeCompare(String(y), undefined, { numeric: true }); return dir === "asc" ? c : -c; });
-        rows.forEach((r) => body.appendChild(r));
-        [...head.cells].forEach((c) => { delete c.dataset.dir; c.removeAttribute("aria-sort"); c.classList.remove("asc", "desc"); });
-        th.dataset.dir = dir; th.classList.add(dir); th.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
+        let from = 0;
+        tables.forEach((t, i) => {
+          rows.slice(from, (from += sizes[i])).forEach((r) => t.tBodies[0].appendChild(r));
+          [...t.tHead!.rows[0].cells].forEach((c, j) => {
+            delete c.dataset.dir; c.removeAttribute("aria-sort"); c.classList.remove("asc", "desc");
+            if (j === ci) { c.dataset.dir = dir; c.classList.add(dir); c.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending"); }
+          });
+        });
+        rows.forEach((r) => { if (r.classList.contains("gap")) r.hidden = ci !== 0; });  // a gap in the seasons only means something in season order
         tb.closest(".pager")?.dispatchEvent(new Event("resort"));  // back to page one of the new order
       });
     });
@@ -209,8 +225,9 @@ export function createViews() {
     SELECT g.tournament_id, g.stage, g.home_team_id team_id, g.away_team_id opp_id, g.home_score pf, g.away_score pa FROM games g WHERE ${ok}
     UNION ALL
     SELECT g.tournament_id, g.stage, g.away_team_id, g.home_team_id, g.away_score, g.home_score FROM games g WHERE ${ok}`);
+  // games between clubs: two teams of one club would give it a win and a loss from the same game
   db.run(`CREATE TEMP TABLE club_results AS
-    SELECT r.*, t.club_id, o.club_id opp_club_id FROM results r JOIN teams t ON t.id = r.team_id JOIN teams o ON o.id = r.opp_id`);
+    SELECT r.*, t.club_id, o.club_id opp_club_id FROM results r JOIN teams t ON t.id = r.team_id JOIN teams o ON o.id = r.opp_id WHERE t.club_id != o.club_id`);
   db.run(`CREATE TEMP TABLE champions AS
     SELECT s.tournament_id, tm.id team_id, tm.name team, tm.club_id, tm.gender, tm.age_category FROM standings s JOIN teams tm ON tm.id = s.team_id
     WHERE s.rank = 1 AND s.rowid = (SELECT MIN(s2.rowid) FROM standings s2 WHERE s2.tournament_id = s.tournament_id AND s2.rank = 1)`);
