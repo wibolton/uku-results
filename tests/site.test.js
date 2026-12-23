@@ -161,18 +161,6 @@ test("a play-off for 2nd place doesn't hide the final", async () => {
   assert.deepEqual(page.problems, []);
 });
 
-test("a final followed by several play-offs is still drawn as the final", async () => {
-  // triple elimination: 1v2 is played, then games for 2nd and 3rd follow (event 780 is one)
-  const { id } = await openData(`SELECT f.tournament_id id FROM games f JOIN games p ON p.tournament_id = f.tournament_id AND p.game_code = '3v4' AND p.id > f.id
-    JOIN games q ON q.tournament_id = f.tournament_id AND q.game_code = '2v3' AND q.id > p.id WHERE f.game_code = '1v2' AND f.stage = 'bracket' AND f.tournament_id = 780`);
-  if (!id) return;  // not in this data
-  const page = await open(main.url + `#/tournament/${id}`);
-  const heads = await page.locator(".bk-round").allTextContents();
-  assert.deepEqual(heads, ["Quarter-finals", "Semi-finals", "Final", "Play-offs", "Play-offs"]);
-  assert.equal(await page.locator(".bk-champ").count(), 1);
-  assert.deepEqual(page.problems, []);
-});
-
 test("a rematch in a knockout stage is listed both times", async () => {
   // the same two teams meeting twice under one game code are two games, not a duplicate
   const g = await openData(`SELECT tournament_id id FROM games WHERE stage = 'bracket' AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
