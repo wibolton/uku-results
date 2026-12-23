@@ -3,6 +3,7 @@ import { L, app, bareName, cap, divClass, esc, gKey, gd, head, join2, jumpNav, l
 import { tournaments } from "./home";
 import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, winnersRoll } from "./series";
 import { club, team } from "./clubs";
+import { enteredAs } from "../names";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
 /* The gender / age group shared by more than half the teams; only teams that differ carry their own tag. */
 function sharedTags(teams, gk, ak) {
@@ -80,6 +81,11 @@ function bracketForest(gs, rankOf) {
   const trees: any[] = [];
   for (const r of roots) if (!claimed.has(r)) trees.push(build(r));
   if (!trees.length) return "";
+  /* The final is the game between 1st and 2nd. Some qualifiers then play off for 2nd place: there the last game is 2nd v 3rd, and the final is the champion's last game, feeding into it. */
+  const ranksIn = (g) => teamsIn(g).map((t) => rankOf[t]).sort().join();
+  const champLast = ordered.filter((g) => teamsIn(g).some((t) => rankOf[t] === 1)).pop();
+  const playedOff = ranksIn(trees[0].g) === "2,3" ? trees[0].kids.find((k) => k && k.node.g === champLast) : null;
+  const main = playedOff ? playedOff.node : trees[0], isFinal = !!playedOff || ranksIn(main.g) === "1,2";
 
   const topRank = (n) => Math.min(rankOf[n.g.home_team_id] || 999, rankOf[n.g.away_team_id] || 999, ...n.kids.filter(Boolean).map((k) => topRank(k.node)));
   // Layout: leaves take vertical slots, a parent sits between its feeders, trees are stacked.
@@ -92,13 +98,12 @@ function bracketForest(gs, rankOf) {
       n.depth = d; mine.push(n);
       const ks = n.kids.filter(Boolean).sort((a, b) => topRank(a.node) - topRank(b.node));  // the branch holding the best-ranked team goes on top
       if (!ks.length) { n.y = ctr.i++ * STEP; return; }
-      ks.forEach((k) => place(k.node, d + 1));
+      ks.forEach((k) => { place(k.node, d + 1); if (playedOff && k.node === main) ctr.i++; });  // a free slot under a final that isn't the last game, for the Champion band
       n.y = ks.reduce((a, k) => a + k.node.y, 0) / ks.length;
     };
     place(tree, 0);
     mine.forEach((n) => { n.y += cursor; nodes.push(n); });
-    const rk = [rankOf[tree.g.home_team_id], rankOf[tree.g.away_team_id]].sort();
-    const treeH = (Math.max(1, ctr.i) - 1) * STEP + BH, needH = tree === trees[0] && rk[0] === 1 && rk[1] === 2 ? tree.y + BH + 64 : 0;  // room for the Champion band under the final
+    const treeH = (Math.max(1, ctr.i) - 1) * STEP + BH, needH = tree === main && isFinal ? tree.y + BH + 64 : 0;  // room for the Champion band under the final
     cursor += Math.max(treeH, needH) + TGAP;
   }
   const Dmax = Math.max(...nodes.map((n) => n.depth));
@@ -121,7 +126,6 @@ function bracketForest(gs, rankOf) {
     const lo = Math.min(a, b), hi = Math.max(a, b);
     return lo === 1 && hi === 2 ? "" : lo === 3 && hi === 4 ? "3rd place" : hi === lo + 1 ? `${ordinal(lo)} place` : "";
   };
-  const main = trees[0], isFinal = [rankOf[main.g.home_team_id], rankOf[main.g.away_team_id]].sort().join() === "1,2";
 
   // Lines: only the winner's path, from the game it won to its next game.
   const won = (t, g) => { const mine = t === g.home_team_id ? g.home_score : g.away_score, theirs = t === g.home_team_id ? g.away_score : g.home_score; return mine == null || theirs == null || mine >= theirs; };
@@ -137,7 +141,7 @@ function bracketForest(gs, rankOf) {
     boxes += bkBox(n.g, n.x, n.top, BW, BH, tagFor(n), n === main && isFinal ? "final" : "");
   }
   const lines = wins;
-  const label = (c) => { const k = Dmax - c; return k === 0 ? (isFinal ? "Final" : "Last round") : isFinal && k === 1 ? "Semi-finals" : isFinal && k === 2 ? "Quarter-finals" : `Round ${c + 1}`; };
+  const label = (c) => { const k = (playedOff ? main.col : Dmax) - c; return k < 0 ? "Play-offs" : k === 0 ? (isFinal ? "Final" : "Last round") : isFinal && k === 1 ? "Semi-finals" : isFinal && k === 2 ? "Quarter-finals" : `Round ${c + 1}`; };
   const heads = Array.from({ length: Dmax + 1 }, (_, c) => `<text class="bk-round" x="${colX(c)}" y="16">${label(c)}</text>`).join("");
   const f = main.g, decided = isFinal && f.home_score != null && f.away_score != null && f.home_score !== f.away_score;
   const champ = decided ? (f.home_score > f.away_score ? f.hn : f.an) : "";
@@ -260,9 +264,9 @@ export function tournament({ parts }) {
   /* Podium in the page header: the champion large, second and third beneath. */
   const podium = [1, 2, 3].map((n) => standings.find((x) => x.rank === n)).filter((x) => x != null);
   const podiumHtml = podium.length ? `<ol class="podium">${podium.map((x) => `<li class="r${x.rank}"><span class="place p${x.rank}">${ordinal(x.rank)}</span>${teamLink(x.team_id, x.name, x.tg, x.ta)}</li>`).join("")}</ol>` : "";
-  const hasRecord = standings.some((s) => s.g);
+  const hasRecord = standings.some((s) => s.g), entered = enteredAs(id);
   const standRows = (list) => `<table class="rows standings"><thead><tr><th>#</th><th>Team</th>${hasRecord ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
-      ${list.map((s) => `<tr><td class="pl"><span class="place${s.rank <= 3 ? " p" + s.rank : ""}">${s.rank}</span></td><td class="main">${teamLink(s.team_id, s.name, s.tg, s.ta)}</td>${hasRecord ? `<td class="n num">${s.g ? `${s.w || 0}–${s.l || 0}` : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+      ${list.map((s) => `<tr><td class="pl"><span class="place${s.rank <= 3 ? " p" + s.rank : ""}">${s.rank}</span></td><td class="main">${teamLink(s.team_id, s.name, s.tg, s.ta)}${entered[s.team_id] || ""}</td>${hasRecord ? `<td class="n num">${s.g ? `${s.w || 0}–${s.l || 0}` : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   // Standings-only events have the full width to themselves, so a long table is split into columns.
   const perCol = standings.length > 24 ? Math.ceil(standings.length / 3) : standings.length > 8 ? Math.ceil(standings.length / 2) : standings.length;
   const standHtml = !standings.length ? "" : `<section class="sec" id="s-standings"><h2>Final standings</h2>${games.length ? standRows(standings)
@@ -274,19 +278,18 @@ export function tournament({ parts }) {
     return { o: 3, nav: ["s-games", name], html: `<section class="sec" id="s-games"><h2>${esc(name)}</h2><table class="games"><tbody>${gs.map((g) => gameRow(g)).join("")}</tbody></table></section>` };
   }).sort((a, b) => a.o - b.o);
   const rel = relatedEvents(t), short = esc(noSplit(bareName(t.name, t.season)));
-  const roll = rel.years.length > 1 ? `<section class="sec" id="s-winners"><div class="sec-h"><h2>Winners by year</h2><a href="${seriesHref(rel.series!)}">Full history</a></div>${winnersRoll(rel.years, t.id)}</section>` : "";
   const sib = rel.siblings.length ? `<section class="sec"><h2>Also in ${esc(t.season)}</h2><p class="sibs">${rel.siblings.map((x) => `<a class="mark ${divClass(x.gender)}" href="#/tournament/${x.id}">${esc(noSplit(bareName(x.name, x.season)))}</a>`).join("")}</p></section>` : "";
   app.innerHTML = head({
     crumbs: [["Tournaments", "#/series"], ...(t.season ? [[t.season, `#/season/${t.season}`]] : [])],
     title: `${short}${t.season ? ` <span class="h-season">${esc(t.season)}</span>` : ""}`, div: t.gender, aside: podiumHtml,
     meta: metaList([sect(t.gender, t.age_category).trim(), esc(join2([label(t.category), label(t.pitch_type), t.tournament_type, t.tier])), esc(join2([t.region, t.location])),
-      seen.size ? plural(seen.size, "team") : "", games.length ? plural(games.length, "game") : "", t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Source sheet ↗</a>` : ""]),
+      seen.size ? plural(seen.size, "team") : "", games.length ? plural(games.length, "game") : "", t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Original schedule ↗</a>` : ""]),
   })
     + winnersStrip(rel, t)
-    + jumpNav([standings.length && ["s-standings", "Standings"], ...stages.map((x) => x.nav), roll && ["s-winners", "Winners"]])
+    + jumpNav([standings.length && ["s-standings", "Standings"], ...stages.map((x) => x.nav)])
     + (games.length ? `<div class="${standings.length ? "split side-first" : ""}">${standHtml}<div>${stages.map((x) => x.html).join("")}</div></div>`
       : standHtml + `<p class="note gap">${standings.length ? "Only the final standings survive for this event. No game scores were found." : "No standings or game scores were found for this event."}</p>`)
-    + roll + sib;
+    + sib;
 }
 
 /* Bracket / list toggle for knockout sections. */

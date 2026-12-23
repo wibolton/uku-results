@@ -54,15 +54,17 @@ wide that rows are hard to follow. On phones the content fits, but the pages are
 - **Tournaments.** Group by season. Recent seasons open, older ones folded to a line with a count. Any filter or search opens the matches.
 - **Tournament.** Podium in the header. Standings beside bracket and pools on desktop; section jump links on phones.
   Link to the same event in other years and to the other divisions that season. For standings-only events, say so plainly.
-  Show the last few winners directly under the header, with a link to the event's own page.
+  Show the last few winners directly under the header, with a link to the event's own page. That is the only list of winners on the page.
+  A title carries one season, never a calendar year as well.
+  In the bracket, the final keeps its heading and champion box even when a play-off for 2nd place came after it; that game sits in a last "Play-offs" column.
 - **Event over the years.** One page per event that happens each year: every winner, each club's wins, finals, top-three
   finishes and seasons entered, lower divisions, and the
   same event for other divisions and regions. Reached from search, from the Tournaments page ("By event / By season"; By event is where the menu leads, and one-off events are under By season) and from each
-  tournament. A lower division's winner never stands in for a missing top division: say "Not recorded".
+  tournament. A lower division's winner never stands in for a missing top division: say "No winner recorded".
   Years are linked by the data's series id, not by name. If an event ran more than once in a season, list each one with its month or pool.
-- **Season.** Season timeline to move between years; tournaments and winners first, medals beside them, club table below.
+- **Season.** Season timeline to move between years; when the tournaments are folded, the senior national champions sit above them; tournaments and winners next, medals beside them, club table below.
 - **Clubs.** Default to titles, correct the count, reveal in steps, keep every sort and filter.
-- **Club / team.** All-time honours in the header, filtered record beneath, place first in the history list.
+- **Club / team.** All-time honours in the header, filtered record beneath (finishes only when a filter changes them), place first in the history list.
 - **Head to head.** One colour per side everywhere; opponent picker at the top.
 - **Stats.** One leaderboard component with rank, bar and figures, using the full width. The Clubs / Teams switch sits
   directly above the list, under the tabs. Two-sided bars need no colour key in words.
@@ -95,9 +97,26 @@ Filter chips are one choice at a time; picking the chosen one again goes back to
 On head to head, the side colours win over lime-means-won: form chips are navy for the first side's wins, lime for the
 second's. Tables: the row links to the thing it names; any *other* link in it is
 underlined. Numbers right-aligned and tabular.
+A long list split into columns is still one list: one filter above it, one sort across it, one header on phones.
+A chart that scrolls sideways keeps its y axis in place. Where the archive has nothing for an event between its first and
+last season, say so in one quiet row per run of seasons; where the event is there but the winner is not, say "No winner recorded".
+Head to head names the two sides once, in the title, each linked to its team page.
 Back returns to a page as it was left, including which groups were open. A control keeps keyboard focus after it redraws the page. Bars are thin and always carry their number.
 
 **Breakpoints.** 640px (phone layout, bottom bar) and 1000px (two columns).
+
+### Other names
+
+A club has one name on the site. Its nicknames and old names help you find it and confirm it is the right one, and each appears in one place:
+
+- **Club page:** a line under the title ("Also known as", "Formerly", "Played student events as").
+- **Search and the Clubs list:** small text under a result, only when that name is why it matched. An exact club name comes first.
+- **Team page:** a line under the title that says whose names they are: "Leeds University is also known as Jedi".
+- **Event standings:** "Entered as Jedi 1" under our name, only when the original schedule used one of the club's other names. Spelling differences are not shown.
+- **Team page, last:** a closed "Names on original schedules" list, last on the page, with every different name and its events. This is for checking sources.
+- **Wording:** say "original schedule", not "sheet" or "source", for the published file an event came from.
+
+Never put a nickname in a bracket, score table, picker or chart.
 
 ## Priorities
 

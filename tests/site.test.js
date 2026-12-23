@@ -19,9 +19,10 @@ const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(__dirname, "..",
 const BASELINE_DIR = process.env.BASELINE_DIR && path.resolve(process.env.BASELINE_DIR);
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".db": "application/octet-stream", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain", ".xml": "application/xml" };
 
-function serve(dir) {
+function serve(dir, files = {}) {  // files: path -> contents served in place of what is on disk
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (files[rel]) { res.writeHead(200, { "Content-Type": MIME[path.extname(rel)] }); return res.end(files[rel]); }
     const file = path.join(dir, rel === "/" ? "index.html" : rel);
     if (!file.startsWith(dir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("not found"); }
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
@@ -142,6 +143,24 @@ test("a tournament page draws a bracket and standings", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("a play-off for 2nd place doesn't hide the final", async () => {
+  // events whose games include 1st v 3rd, then 2nd v 3rd: the final was followed by a play-off for 2nd
+  const { ids } = await openData(`SELECT group_concat(DISTINCT f.tournament_id) ids FROM games f JOIN games p ON p.tournament_id = f.tournament_id
+    JOIN standings a ON a.tournament_id = f.tournament_id AND a.rank = 1 JOIN standings b ON b.tournament_id = f.tournament_id AND b.rank = 2 JOIN standings c ON c.tournament_id = f.tournament_id AND c.rank = 3
+    WHERE f.game_code = '1v2' AND p.game_code LIKE '%2v3]' AND f.stage = 'bracket' AND p.stage = 'bracket'
+      AND a.team_id IN (f.home_team_id, f.away_team_id) AND c.team_id IN (f.home_team_id, f.away_team_id)
+      AND b.team_id IN (p.home_team_id, p.away_team_id) AND c.team_id IN (p.home_team_id, p.away_team_id)`);
+  if (!ids) return;  // none in this data
+  const page = await open(main.url);
+  for (const id of String(ids).split(",").slice(0, 5)) {
+    await go(page, `#/tournament/${id}`);
+    const heads = await page.locator(".bk-round").allTextContents();
+    assert.deepEqual(heads.slice(-2), ["Final", "Play-offs"], `event ${id}`);
+    assert.equal(await page.locator(".bk-champ").count(), 1, `no champion box on event ${id}`);
+  }
+  assert.deepEqual(page.problems, []);
+});
+
 test("tables sort when a header is clicked", async () => {
   const page = await open(main.url);
   await go(page, "#/season/2024-25");
@@ -234,7 +253,7 @@ test("an event page lists every winner and never promotes a lower division", asy
   // a season is either missing its top division (and says so) or links to a tournament that is not a lower division
   const names = await page.locator("#app .winners tbody .main a").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")));
   assert.ok(names.length && names.every((n) => !/(Div|Tier) [2-9]/.test(n)), names.join("; "));
-  assert.equal(rows.filter((r) => /Not recorded/.test(r)).length, rows.length - names.length);
+  assert.equal(rows.filter((r) => /No winner recorded/.test(r)).length, rows.length - names.length - (await page.locator("#app .winners tbody tr.gap").count()));
   // each club's wins, finals, top threes and seasons entered can only grow in that order, and the wins add up
   const recs = await page.locator("#app .records tbody tr").evaluateAll((trs) => trs.map((r) => [...r.cells].slice(1).map((c) => +c.textContent || 0)));
   assert.ok(recs.length > 10 && recs.every(([w, f, t, e]) => w <= f && f <= t && t <= e && e <= rows.length), JSON.stringify(recs));
@@ -350,6 +369,203 @@ test("pages fit the screen from phone to desktop", async () => {
       assert.ok(over <= 0, `${h} is ${over}px too wide at ${width}px`);
     }
   }
+  assert.deepEqual(page.problems, []);
+});
+
+test("standings split into columns are one list: one filter, one sort, one header on phones", async () => {
+  const page = await open(main.url);
+  const { id, n } = await openData("SELECT s.tournament_id id, COUNT(*) n FROM standings s WHERE NOT EXISTS (SELECT 1 FROM games g WHERE g.tournament_id = s.tournament_id) GROUP BY 1 ORDER BY n DESC LIMIT 1");
+  await go(page, `#/tournament/${id}`);
+  const cols = page.locator("#app .stand-cols table");
+  assert.ok(await cols.count() > 1, "standings are split");
+  const boxes = page.locator("#app .rowfilter input");
+  assert.equal(await boxes.count(), 1);
+  assert.equal(await page.locator("#app .stand-cols .rowfilter").count(), 0, "the box is above the columns, not between them");
+  for (const width of [430, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await page.locator("#app .stand-cols thead:visible").count(), width < 640 ? 1 : await cols.count(), `headers at ${width}px`);
+  }
+  // the filter reaches the last column
+  const last = (await cols.last().locator("tbody tr .main a").last().innerText()).trim();
+  await boxes.fill(last);
+  assert.ok(await page.locator("#app .stand-cols tbody tr:visible", { hasText: last }).count() > 0);
+  assert.ok(await page.locator("#app .stand-cols tbody tr:visible").count() < n);
+  await boxes.fill("");
+  assert.equal(await page.locator("#app .stand-cols tbody tr:visible").count(), n);
+  // sorting by name orders the whole list, not one column at a time
+  await cols.first().locator("th", { hasText: "Team" }).click();
+  const names = await page.locator("#app .stand-cols tbody tr .main a").allInnerTexts();
+  assert.equal(names.length, n);
+  assert.deepEqual(names, [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), undefined, { numeric: true })));
+  assert.deepEqual(page.problems, []);
+});
+
+test("head to head names each side once in its header, linked to the team", async () => {
+  const page = await open(main.url);
+  const g = await openData("SELECT home_team_id a, away_team_id b FROM games WHERE home_score IS NOT NULL AND away_score IS NOT NULL AND home_team_id != away_team_id LIMIT 1");
+  await page.setViewportSize({ width: 430, height: 800 });
+  await go(page, `#/h2h/${g.a}/${g.b}`);
+  assert.equal(await page.locator('#app h1 a[href^="#/team/"]').count(), 2);
+  const name = (await page.locator("#app h1 .t-a a").innerText()).trim();
+  for (const sel of [".crumbs", ".meta", ".opp-pick label"]) assert.ok(!(await page.locator(`#app .head ${sel}`).innerText()).includes(name), `${sel} repeats ${name}`);
+  assert.ok((await page.locator("#app .h2h-side > span").first().boundingBox()).width <= 1, "the scoreboard does not show the name again on a phone");
+  assert.equal(await page.locator("#app .meta a", { hasText: "Swap sides" }).getAttribute("href"), `#/h2h/${g.b}/${g.a}`);
+  assert.ok(await page.locator("#app #h2h-opp").isVisible());
+  assert.deepEqual(page.problems, []);
+});
+
+test("a long margins chart scrolls under a y axis that stays put", async () => {
+  const page = await open(main.url);
+  const g = await openData("SELECT MIN(home_team_id, away_team_id) a, MAX(home_team_id, away_team_id) b FROM games WHERE home_score IS NOT NULL AND away_score IS NOT NULL AND home_team_id != away_team_id GROUP BY 1, 2 ORDER BY COUNT(*) DESC LIMIT 1");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await go(page, `#/h2h/${g.a}/${g.b}`);
+  const wrap = page.locator("#app .chart-sticky > .chart-wrap"), axis = page.locator("#app .chart-sticky > .chart-axis").first();
+  assert.ok(await wrap.evaluate((w) => w.scrollWidth > w.clientWidth), "the chart should be wider than the phone");
+  const at = () => axis.evaluate((a) => [a.getBoundingClientRect().left, a.textContent]);
+  await wrap.evaluate((w) => { w.scrollLeft = 0; });
+  const before = await at();
+  await wrap.evaluate((w) => { w.scrollLeft = w.scrollWidth; });
+  assert.deepEqual(await at(), before);
+  assert.match(before[1], /^\+\d+0\u2212\d+$/);
+  assert.deepEqual(page.problems, []);
+});
+
+test("seasons with nothing recorded are shown as gaps, one row per run", async (t) => {
+  const page = await open(main.url);
+  await go(page, "#/series");
+  // the first series with a hole in its seasons
+  const links = await page.locator("#app .series-t tbody .main a").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  let rows;
+  for (const h of links.slice(0, 80)) {
+    await go(page, h);
+    if (await page.locator("#app .winners tr.gap").count()) { rows = await page.locator("#app .winners tbody tr").allInnerTexts(); break; }
+  }
+  if (!rows) return t.skip("no series with a gap");
+  // read newest first, every season from the latest to the earliest is accounted for exactly once
+  const years = rows.map((r) => r.match(/(\d{4})-\d\d(?: to (\d{4})-\d\d)?/)).map((m) => ({ from: +m[1], to: +(m[2] || m[1]) }));
+  for (let i = 1; i < years.length; i++) assert.ok([years[i - 1].from, years[i - 1].from - 1].includes(years[i].to), rows.join("; "));
+  assert.ok(rows.some((r) => /no results here/i.test(r)));
+  assert.ok(!/gap/.test((await page.locator("#app .winners tbody tr").first().getAttribute("class")) || ""), "no gap before the latest season");
+  assert.ok(!/gap/.test((await page.locator("#app .winners tbody tr").last().getAttribute("class")) || ""), "no gap after the earliest");
+  // sorted by anything but season, the gap rows step aside
+  await page.locator("#app .winners th", { hasText: "Winner" }).click();
+  assert.equal(await page.locator("#app .winners tr.gap:visible").count(), 0);
+  assert.deepEqual(page.problems, []);
+});
+
+/** The site's data with made-up other names added to real clubs, so the checks hold whatever names the real data has. */
+async function withNames() {
+  const SQL = await initSqlJs(), d = new SQL.Database(fs.readFileSync(path.join(SITE_DIR, "data", "uku-web.db")));
+  const all = (sql, p = []) => { const st = d.prepare(sql); st.bind(p); const out = []; while (st.step()) out.push(st.getAsObject()); st.free(); return out; };
+  d.run(`CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT, other_club_id INTEGER);
+         CREATE TABLE IF NOT EXISTS entry_names (tournament_id INTEGER, team_id INTEGER, name TEXT, club_name TEXT);
+         DELETE FROM club_names; DELETE FROM entry_names;`);
+  const [uni, split] = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'university' GROUP BY c.id ORDER BY COUNT(*) DESC LIMIT 2");
+  const own = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'club' AND c.name NOT LIKE '% %' GROUP BY c.id ORDER BY COUNT(*) LIMIT 1")[0];
+  const [entry, other] = all("SELECT s.tournament_id tid, s.team_id team, t.name FROM standings s JOIN teams t ON t.id = s.team_id JOIN tournaments e ON e.id = s.tournament_id WHERE t.club_id = ? AND t.name LIKE '% 1' AND e.n_games > 0 GROUP BY t.id ORDER BY COUNT(*) DESC LIMIT 2", [uni.id]);
+  const add = (...r) => d.run("INSERT INTO club_names VALUES (?,?,?,?)", r);
+  add(uni.id, "Zorblax", "nickname", null); add(uni.id, "Quibble Owls", "nickname", null); add(uni.id, "Old Vexford Poly", "former", null); add(split.id, own.name, "student", own.id);
+  d.run("INSERT INTO entry_names VALUES (?,?,?,?), (?,?,?,?)", [entry.tid, entry.team, "Zorblax 1", "Zorblax", other.tid, other.team, "Wibblers", null]);
+  return { bytes: Buffer.from(d.export()), uni, split, own, entry, other };
+}
+
+test("a club is known by one name and found by its others", async () => {
+  const n = await withNames(), site = await serve(SITE_DIR, { "/data/uku-web.db": n.bytes });
+  try {
+    const page = await open(site.url), hits = page.locator("#app .results a");
+    const search = async (t) => { await go(page, "#/about"); await go(page, "#/"); await page.fill('#app input[type="search"]', t); await hits.first().waitFor(); };
+    // the club comes first and says why it matched; a team is found by the nickname and its number
+    await search("zorblax");
+    assert.equal(await hits.first().getAttribute("href"), `#/club/${n.uni.id}`);
+    assert.match(await hits.first().innerText(), /Also known as Zorblax/);
+    assert.doesNotMatch(await hits.first().innerText(), /Quibble|Vexford/, "only the name that matched");
+    await search("zorblax 1");
+    assert.ok(await page.locator(`#app .results a[href="#/team/${n.entry.team}"]`).count(), "nickname and number find the team");
+    await search(n.uni.name);
+    assert.doesNotMatch(await hits.first().innerText(), /known as/, "its own name needs no explanation");
+    // a spelling seen only on a sheet finds the team
+    await search("wibblers");
+    assert.equal(await hits.first().getAttribute("href"), `#/team/${n.other.team}`);
+    assert.match(await hits.first().innerText(), /Listed as Wibblers/);
+    // a club that shares its name with a university's student side comes before that university
+    await search(n.own.name);
+    assert.equal(await hits.first().getAttribute("href"), `#/club/${n.own.id}`);
+
+    await go(page, `#/club/${n.uni.id}`);
+    assert.equal(await page.locator("#app h1").innerText(), n.uni.name);
+    assert.match(await page.locator("#app .aka").innerText(), /Also known as Zorblax and Quibble Owls\s*Formerly Old Vexford Poly/);
+    await go(page, `#/club/${n.split.id}`);
+    assert.equal(await page.locator("#app .aka a").getAttribute("href"), `#/club/${n.own.id}`);
+    await go(page, `#/club/${n.own.id}`);
+    assert.equal(await page.locator("#app .aka a").getAttribute("href"), `#/club/${n.split.id}`);
+
+    // a team's page says whose names they are, all of them
+    await go(page, `#/team/${n.entry.team}`);
+    assert.ok((await page.locator("#app .aka").innerText()).includes(`${n.uni.name} is also known as Zorblax and Quibble Owls`));
+
+    await go(page, "#/clubs?q=quibble");
+    assert.equal(await page.locator("#app tbody tr").count(), 1);
+    assert.match(await page.locator("#app tbody tr").innerText(), /Also known as Quibble Owls/);
+
+    // the standings say what the team was entered as, but only for a club's other name, and nowhere else on the page
+    await go(page, `#/tournament/${n.entry.tid}`);
+    assert.match(await page.locator("#app .standings tr", { has: page.locator(`a[href="#/team/${n.entry.team}"]`) }).innerText(), /Entered as Zorblax 1/);
+    assert.equal((await text(page)).match(/Zorblax/g).length, 1);
+    assert.equal(await page.locator("#app .roll").count() <= 1, true, "past winners are listed once");
+    await go(page, `#/tournament/${n.other.tid}`);
+    assert.doesNotMatch(await text(page), /Wibblers/);
+    // the team page ends with a closed list of every such name and where it was used
+    await go(page, `#/team/${n.other.team}`);
+    const names = page.locator("#app > :last-child.sheet-names");
+    assert.equal(await names.locator("dl").isVisible(), false);
+    await names.locator("summary").first().click();
+    assert.match(await names.innerText(), /Names on original schedules[^]*Wibblers/);
+    assert.equal(await names.locator("dd a").first().getAttribute("href"), `#/tournament/${n.other.tid}`);
+
+    for (const width of [375, 430, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const h of [`#/club/${n.uni.id}`, `#/team/${n.other.team}`, `#/tournament/${n.entry.tid}`, "#/clubs?q=quibble"]) {
+        await go(page, h);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${h} is too wide at ${width}`);
+      }
+    }
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  } finally { site.server.close(); }
+});
+
+test("a club's record leaves out games between its own teams", async () => {
+  const c = await openData(`SELECT h.club_id id, COUNT(*) inside FROM games g JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id
+    WHERE h.club_id = a.club_id AND h.id != a.id AND g.home_score IS NOT NULL AND g.away_score IS NOT NULL GROUP BY h.club_id ORDER BY inside DESC LIMIT 1`);
+  const outside = await openData(`SELECT COUNT(*) n, c.name FROM games g JOIN teams h ON h.id = g.home_team_id JOIN teams a ON a.id = g.away_team_id JOIN clubs c ON c.id = ${c.id}
+    WHERE (h.club_id = ${c.id}) != (a.club_id = ${c.id}) AND g.home_score IS NOT NULL AND g.away_score IS NOT NULL`);
+  const page = await open(main.url + `#/club/${c.id}`), games = async (sel) => +(await page.locator(sel).first().innerText()).replace(/\D/g, "");
+  assert.equal(await games("#app .figures.strip div:has(> span:text-is('Games')) b"), outside.n);
+  await go(page, `#/clubs?q=${encodeURIComponent(outside.name)}`);
+  assert.equal(await games(`#app tr:has(a[href="#/club/${c.id}"]) td:nth-child(5)`), outside.n);
+  assert.deepEqual(page.problems, []);
+});
+
+test("a folded season still shows its national champions", async () => {
+  const s = await openData("SELECT season FROM tournaments WHERE tournament_type = 'Nationals' GROUP BY season ORDER BY COUNT(*) DESC LIMIT 1");
+  const page = await open(main.url + `#/season/${s.season}`), champs = page.locator("#app .champions li");
+  assert.ok(await champs.count() >= 3);
+  const regional = await openData("SELECT season FROM tournaments WHERE name LIKE 'Southern Indoor Nationals%'");
+  assert.ok(!/Qualifier|Regional|Div [23]/.test(await page.locator("#app .champions").innerText()));
+  assert.ok((await champs.first().locator("b").boundingBox()).y < (await page.locator("#s-events").boundingBox()).y);
+  if (regional.season) {  // a regional event called "Nationals" crowns no national champion
+    await go(page, `#/season/${regional.season}`);
+    assert.doesNotMatch(await page.locator("#app .champions").innerText(), /Southern/);
+  }
+  assert.deepEqual(page.problems, []);
+});
+
+test("finishes are repeated under the header only when a filter changes them", async () => {
+  const c = await openData("SELECT t.club_id id FROM standings s JOIN teams t ON t.id = s.team_id JOIN tournaments e ON e.id = s.tournament_id WHERE s.rank = 1 AND e.pitch_type = 'indoor' GROUP BY t.club_id ORDER BY COUNT(*) DESC LIMIT 1");
+  const page = await open(main.url + `#/club/${c.id}`);
+  assert.doesNotMatch(await page.locator("#app .figures.strip").innerText(), /First places/);
+  await go(page, `#/club/${c.id}?pitch=indoor`);
+  assert.match(await page.locator("#app .figures.strip").innerText(), /First places/);
   assert.deepEqual(page.problems, []);
 });
 

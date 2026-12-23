@@ -51,7 +51,7 @@ export function h2h({ parts }) {
     best && margin(best) > 0 ? card(`Biggest ${esc(A.name)} win`, `${best.pf}–${best.pa}`, where(best)) : "",
     worst && margin(worst) < 0 ? card(`Biggest ${esc(B.name)} win`, `${worst.pf}–${worst.pa}`, where(worst)) : "",
     card("Current run", `${run} ${{ w: run > 1 ? "wins" : "win", l: run > 1 ? "losses" : "loss", d: run > 1 ? "draws" : "draw" }[res(meets[0])]}`, run > 1 ? `${esc(A.name)} ${word[res(meets[0])].toLowerCase()} the last ${run} meetings` : `${esc(A.name)} ${word[res(meets[0])].toLowerCase()} the latest meeting`),
-    n > 1 ? card("Close games", `${tight}<span class="hl-of"> of ${n}</span>`, "decided by a goal or fewer") : "",
+    n > 1 ? card("Close games", `${tight}<span class="hl-of"> of ${n}</span>`, "drawn or decided by one goal") : "",
   ].join("") : "";
 
   /* margin timeline: one column per meeting, oldest to latest */
@@ -62,11 +62,12 @@ export function h2h({ parts }) {
   }), { aria: `${A.name}'s winning or losing margin in each meeting with ${B.name}, oldest to latest` }) : "";
 
   const rows = meets.map((m) => `<tr><td class="pl"><span class="chip ${res(m)}">${word[res(m)][0]}</span></td><td class="n num score">${m.pf}–${m.pa}</td><td class="main">${L.t(m.tid, m.tname, m.season)}<span class="t-sub only-s">${esc(join2([m.season, m.stage ? cap(m.stage) : ""]))}</span></td><td class="hide-s">${L.season(m.season)}</td><td class="dim hide-s">${esc(cap(m.stage || ""))}</td></tr>`).join("");
-  const teamMeta = (t) => `<a href="#/team/${t.id}">${esc(t.name)}</a>${sect(t.gender, t.age_category)}`;
+  /* The title names both sides once: each links to its team page and carries its division. On phones it is laid out like the scoreboard below. */
+  const titleSide = (t, c) => `<span class="${c}">${L.teamPage(t.id, t.name)}${sect(t.gender, t.age_category)}</span>`;
   app.innerHTML = head({
-    crumbs: [["Clubs", "#/clubs"], [A.club, `#/club/${A.club_id}`], ["Head to head"]], title: `${nm(A)} <em class="vs">v</em> ${nm(B)}`,
-    meta: metaList([teamMeta(A), teamMeta(B), `<a href="#/h2h/${b}/${a}">Swap sides</a>`]),
-    aside: `<div class="opp-pick"><label for="h2h-opp">${esc(A.name)} against</label><select id="h2h-opp">${others.some((o) => o.id === b) ? "" : `<option value="${b}" selected>${nm(B)}</option>`}${others.map((o) => `<option value="${o.id}"${o.id === b ? " selected" : ""}>${esc(o.name)}${secT(o) ? " (" + secT(o) + ")" : ""}, ${plural(o.g, "game")}</option>`).join("")}</select></div>`,
+    crumbs: [["Clubs", "#/clubs"], ["Head to head"]], title: `<span class="h2h-title">${titleSide(A, "t-a")} <em class="vs">v</em> ${titleSide(B, "t-b")}</span>`,
+    meta: metaList([`<a href="#/h2h/${b}/${a}">Swap sides</a>`]),
+    aside: `<div class="opp-pick"><label for="h2h-opp">Opponent</label><select id="h2h-opp">${others.some((o) => o.id === b) ? "" : `<option value="${b}" selected>${nm(B)}</option>`}${others.map((o) => `<option value="${o.id}"${o.id === b ? " selected" : ""}>${esc(o.name)}${secT(o) ? " (" + secT(o) + ")" : ""}, ${plural(o.g, "game")}</option>`).join("")}</select></div>`,
   })
     + (n ? board + `<div class="h2h-hl">${cards}</div>` : emptyState("These teams have no scored games against each other in the archive.", [[A.name, `#/team/${a}`], [B.name, `#/team/${b}`]]))
     + (n ? `<div class="${timeline ? "split wide-main" : ""}"><section class="sec"><h2>Meetings</h2><table class="rows"><thead><tr><th><span class="sr">Result</span></th><th class="n">Score</th><th>Tournament</th><th class="hide-s">Season</th><th class="hide-s">Stage</th></tr></thead><tbody>${rows}</tbody></table></section>

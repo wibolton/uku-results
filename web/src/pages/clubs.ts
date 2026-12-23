@@ -1,7 +1,8 @@
 import { tableToggle } from "../charts";
-import { ENTRIES, L, app, cap, esc, fmt, gd, head, jumpNav, metaList, noMatches, notFound, one, plural, q, sect, wordLike } from "../core";
+import { ENTRIES, L, app, cap, esc, fmt, gd, head, jumpNav, metaList, noMatches, notFound, one, plural, q, sect } from "../core";
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSelect, filterSql } from "../filters";
 import { SCOPE, activeYears, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
+import { clubLike, clubOtherNames, matchedNames, otherNames, sheetNames } from "../names";
 import { tournaments } from "./home";
 import { seasons } from "./seasons";
 /* Pages: clubs list, club, team. */
@@ -10,7 +11,7 @@ export function clubs({ query }) {
   const f = filterSql(query);
   const cond = f.where ? f.where.replace("WHERE ", "AND ") : "";
   const where = ["c.id IN (SELECT club_id FROM teams)"], params: any[] = [];
-  if (query.q) { const w = wordLike("c.name", query.q); where.push(w.sql); params.push(...w.params); }
+  if (query.q) { const w = clubLike(query.q); where.push(w.sql); params.push(...w.params); }
   const ct = ctypeSql(query, "c"); if (ct.sql) { where.push(ct.sql); params.push(...ct.params); }
   const SORTS = { name: "c.name COLLATE NOCASE", events: "tourneys", games: "games", titles: "gold", win: "(games >= 10) DESC, win", gd: "gd" };  // win %: clubs with fewer than 10 games sort below the ranked ones
   const sort = SORTS[query.sort] ? query.sort : "titles";
@@ -20,7 +21,7 @@ export function clubs({ query }) {
         CASE WHEN COUNT(r.team_id) > 0 THEN CAST(SUM(r.pf > r.pa) AS REAL) / COUNT(r.team_id) END win,
         COALESCE((SELECT SUM(s.rank = 1) FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE tm.club_id = c.id ${cond}), 0) gold,
         (SELECT COUNT(DISTINCT e.tournament_id) FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id WHERE tm.club_id = c.id ${cond}) tourneys
-      FROM clubs c LEFT JOIN teams ct ON ct.club_id = c.id LEFT JOIN results r ON r.team_id = ct.id LEFT JOIN tournaments t ON t.id = r.tournament_id
+      FROM clubs c LEFT JOIN club_results r ON r.club_id = c.id LEFT JOIN tournaments t ON t.id = r.tournament_id
       WHERE ${where.join(" AND ")} ${cond} GROUP BY c.id HAVING games >= ${minG} AND tourneys >= ${minE} ORDER BY ${SORTS[sort]} ${dir}, tourneys DESC, games DESC, c.name`, [...f.params, ...f.params, ...params, ...f.params]);
   // Click a header to sort; click the active one again to flip direction.
   const th = (text, key, cls = "n", title = "") => {
@@ -29,13 +30,14 @@ export function clubs({ query }) {
     const href = qhref2({ sort: key, dir: active ? (flip ? (key === "name" ? "desc" : "asc") : "") : "" });
     return `<th class="${cls}${active ? " sorted" : ""}${active && dir === "ASC" ? " asc" : ""}"${active ? ` aria-sort="${dir === "ASC" ? "ascending" : "descending"}"` : ""}><a href="${href}"${title ? ` title="${title}"` : ""}>${text}</a></th>`;
   };
+  const why = (r) => { const w = query.q ? matchedNames(r.id, r.name, query.q) : ""; return w ? `<span class="t-sub under">${w}</span>` : ""; };
   const steps = (list) => [["", "Any"], ...list.map((n) => [String(n), `${n} or more`])];
   app.innerHTML = `<div class="pagehead"><h1>Clubs</h1><p class="sub">${plural(rows.length, "club")}. Choose a column heading to re-order. Every figure follows the filters.</p></div>
     ${filterBar(query, { only: SCOPE, search: "Club name", extra: ctypeSelect(query) + filterSelect("min", "Games played", steps([10, 25, 50, 100]), query.min) + filterSelect("minev", "Events entered", steps([2, 5, 10, 20, 50]), query.minev),
       extraKeys: [CTYPE_KEY, ["min", (v) => `${v}+ games`], ["minev", (v) => `${v}+ events`]] })}
     ${rows.length ? `<div class="reveal" data-step="50"><table class="rows"><thead><tr>${th("Club", "name", "")}<th class="hide-m">Type</th>${th("Titles", "titles")}${th("Events", "events")}${th("Games", "games", "n hide-s")}${th("Win %", "win", "n", "Win % is shown from 10 recorded games. Clubs with fewer are ranked below the rest.")}${th("GD", "gd", "n hide-s")}</tr></thead><tbody>
-    ${rows.map((r, i) => `<tr${i >= 50 ? " hidden" : ""}><td class="main">${L.club(r.id, r.name)}</td><td class="dim hide-m">${esc(cap(r.club_type || ""))}</td><td class="n num">${r.gold || '<span class="dim">–</span>'}</td><td class="n num dim">${fmt(r.tourneys)}</td><td class="n num dim hide-s">${fmt(r.games)}</td>${r.games >= 10 ? winCell(r.win) : `<td class="n num"><span class="dim" title="Shown from 10 recorded games">–</span></td>`}<td class="n num hide-s">${r.games ? gd(r.gd) : '<span class="dim">–</span>'}</td></tr>`).join("")}
-    </tbody></table></div><p class="note">Win % is shown from 10 recorded games.</p>` : noMatches("clubs")}`;
+    ${rows.map((r, i) => `<tr${i >= 50 ? " hidden" : ""}><td class="main">${L.club(r.id, r.name)}${why(r)}</td><td class="dim hide-m">${esc(cap(r.club_type || ""))}</td><td class="n num">${r.gold || '<span class="dim">–</span>'}</td><td class="n num dim">${fmt(r.tourneys)}</td><td class="n num dim hide-s">${fmt(r.games)}</td>${r.games >= 10 ? winCell(r.win) : `<td class="n num"><span class="dim" title="Shown from 10 recorded games">–</span></td>`}<td class="n num hide-s">${r.games ? gd(r.gd) : '<span class="dim">–</span>'}</td></tr>`).join("")}
+    </tbody></table></div><p class="note">Win % is shown from 10 recorded games. Games between two teams of the same club are left out.</p>` : noMatches("clubs")}`;
   app.querySelectorAll<HTMLElement>(".reveal").forEach(initReveal);
   bindFilters();
 }
@@ -70,7 +72,7 @@ export function club({ parts, query }) {
       LEFT JOIN results r ON r.tournament_id = e.tournament_id AND r.team_id = e.team_id
       WHERE tm.club_id = ? ${cond} GROUP BY t.id, tm.id ORDER BY t.year DESC, t.name`, [id, ...fp]);
   const opps = q(`SELECT oc.id, oc.name, COUNT(*) g, SUM(pf > pa) w, SUM(pf < pa) l FROM club_results r
-      JOIN clubs oc ON oc.id = r.opp_club_id JOIN tournaments t ON t.id = r.tournament_id WHERE r.club_id = ? AND r.opp_club_id != r.club_id ${cond} GROUP BY oc.id ORDER BY g DESC LIMIT 15`, [id, ...fp]);
+      JOIN clubs oc ON oc.id = r.opp_club_id JOIN tournaments t ON t.id = r.tournament_id WHERE r.club_id = ? ${cond} GROUP BY oc.id ORDER BY g DESC LIMIT 15`, [id, ...fp]);
   const pairs = q(`SELECT tm.id tid, tm.name tname, o.id oid, o.name oname, o.club_id ocid, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l
       FROM results r JOIN teams tm ON tm.id = r.team_id JOIN teams o ON o.id = r.opp_id JOIN tournaments t ON t.id = r.tournament_id
       WHERE tm.club_id = ? AND o.club_id != tm.club_id ${cond} GROUP BY tm.id, o.id ORDER BY g DESC`, [id, ...fp]);
@@ -78,10 +80,10 @@ export function club({ parts, query }) {
   const maxG = Math.max(...opps.map((o) => o.g), 1);
   app.innerHTML = head({
     crumbs: [["Clubs", "#/clubs"], [cap(c.club_type || "club")]], title: esc(c.name), aside: honours("tm.club_id", id),
-    meta: metaList([activeYears("tm.club_id", id), plural(one("SELECT COUNT(*) n FROM teams WHERE club_id = ?", [id]).n, "team")]),
+    meta: otherNames(id) + metaList([activeYears("tm.club_id", id), plural(one("SELECT COUNT(*) n FROM teams WHERE club_id = ?", [id]).n, "team")]),
   })
     + filterBar(query, { only: [...SCOPE, "season", "type"], within: { sql: `id IN (SELECT e.tournament_id FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id WHERE tm.club_id = ?)`, params: [id] }, seasonRange: true })
-    + recordFigures(total, titles)
+    + recordFigures(total, f.where && titles)
     + jumpNav([["s-history", "Results"], teams.length > 1 && ["s-teams", "Teams"], bySeason.length > 1 && ["s-seasons", "By season"], opps.length && ["s-opps", "Opponents"]])
     + `<div class="${teams.length > 1 ? "split wide-main" : ""}"><section class="sec" id="s-history"><h2>Results</h2>${historyTable(history, { teams: teams.length > 1 })}</section>
       ${teams.length > 1 ? `<section class="sec" id="s-teams"><h2>Teams</h2>${teamsTable(teams)}</section>` : ""}</div>`
@@ -118,15 +120,16 @@ export function team({ parts, query }) {
   const maxG = Math.max(...opps.map((o) => o.g), 1);
   app.innerHTML = head({
     crumbs: [["Clubs", "#/clubs"], [tm.club, `#/club/${tm.club_id}`], ["Team"]], title: esc(tm.name), div: tm.gender, aside: honours("tm.id", id),
-    meta: metaList([sect(tm.gender, tm.age_category).trim(), activeYears("tm.id", id)]),
+    meta: clubOtherNames(tm.club_id, tm.club) + metaList([sect(tm.gender, tm.age_category).trim(), activeYears("tm.id", id)]),
   })
     + filterBar(query, { only: ["pitch", "season", "type"], within: { sql: `id IN (SELECT tournament_id FROM ${ENTRIES} WHERE team_id = ?)`, params: [id] }, seasonRange: true })
-    + recordFigures(total, titles)
+    + recordFigures(total, f.where && titles)
     + jumpNav([["s-history", "Results"], siblings.length && ["s-teams", "Teams"], bySeason.length && ["s-seasons", "By season"], opps.length && ["s-opps", "Opponents"]])
     + `<div class="${siblings.length ? "split wide-main" : ""}"><section class="sec" id="s-history"><h2>Results</h2>${historyTable(history.map((h) => ({ ...h, tg: tm.gender })))}</section>
       ${siblings.length ? `<section class="sec" id="s-teams"><h2>Other ${esc(tm.club)} teams</h2>${teamsTable(siblings)}</section>` : ""}</div>`
     + (bySeason.length ? `<section class="sec" id="s-seasons"><h2>By season</h2>${seasonTimeline([...bySeason].reverse())}${tableToggle(seasonTable(bySeason))}</section>` : "")
     + placementBlock(history.map((h) => ({ ...h, tg: tm.gender })), false)
-    + (opps.length ? `<section class="sec" id="s-opps"><h2>Most-played opponents</h2>${recordLegend}<div class="duels">${opps.map((o) => duelRow({ ...withDraws(o), max: maxG, label: L.teamPage(o.id, o.name, o.og !== tm.gender ? o.og : null, o.oa !== tm.age_category ? o.oa : null), action: h2hLink(id, o.id, tm.name, o.name) })).join("")}</div></section>` : "");
+    + (opps.length ? `<section class="sec" id="s-opps"><h2>Most-played opponents</h2>${recordLegend}<div class="duels">${opps.map((o) => duelRow({ ...withDraws(o), max: maxG, label: L.teamPage(o.id, o.name, o.og !== tm.gender ? o.og : null, o.oa !== tm.age_category ? o.oa : null), action: h2hLink(id, o.id, tm.name, o.name) })).join("")}</div></section>` : "")
+    + sheetNames(id);
   bindFilters();
 }

@@ -27,14 +27,14 @@ export function stats({ query }) {
     ? q(`SELECT tm.id, tm.name, tm.gender tg, tm.age_category ta, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) - SUM(r.pa) gd FROM results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY tm.id HAVING g >= 20 ORDER BY CAST(w AS REAL) / g DESC, g DESC`, ct.p)
-    : q(`SELECT c.id, c.name, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) - SUM(r.pa) gd FROM results r ${joinT("r")}
+    : q(`SELECT c.id, c.name, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) - SUM(r.pa) gd FROM club_results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY c.id HAVING g >= 20 ORDER BY CAST(w AS REAL) / g DESC, g DESC`, ct.p);
   const most = byTeam
     ? q(`SELECT tm.id, tm.name, tm.gender tg, tm.age_category ta, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(*) g FROM results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY tm.id ORDER BY w DESC, CAST(w AS REAL) / g DESC`, ct.p)
-    : q(`SELECT c.id, c.name, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(*) g FROM results r ${joinT("r")}
+    : q(`SELECT c.id, c.name, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(*) g FROM club_results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY c.id ORDER BY w DESC, CAST(w AS REAL) / g DESC`, ct.p);
   /* One list at a time: a section with a row of tabs and a panel per tab. */
@@ -104,9 +104,9 @@ export function stats({ query }) {
     return { rows: rivals, row: rivalRow };
   };
   const panels = [
-    { tab: "Titles", note: "First places, counted for each separate event or division tier. Bars show first, second and third places.",
+    { tab: "Titles", note: "First places, counted for each separate event or division tier.<span class=\"hide-s\"> Bars show first, second and third places.</span>",
       body: board(titles, medalBar, [["1st", (r) => r.gold], ["2nd", (r) => r.silver || "–", "hide-s"], ["3rd", (r) => r.bronze || "–", "hide-s"], ["Top 3", (r) => r.podium], ["Entries", (r) => r.apps]]) },
-    { tab: "Wins", note: "Games won. The bar shows wins as a share of games played.",
+    { tab: "Wins", note: "Games won.<span class=\"hide-s\"> The bar shows wins as a share of games played.</span>",
       body: board(most, (r) => recordBar(withDraws(r), { max: maxG }), [["Wins", (r) => r.w], ["W–L", (r) => `${r.w}–${r.l}`], ["Win %", (r) => pct(r.w / r.g)]]) },
     { tab: "Win rate", note: `${unit}s with 20 or more recorded games.`,
       body: board(winpct, (r) => `<span class="wl"><i style="width:${(r.w / r.g) * 100}%"></i></span>`, [["Win %", (r) => pct(r.w / r.g)], ["W–L", (r) => `${r.w}–${r.l}`], ["Games", (r) => r.g, "hide-s"], ["GD", (r) => gd(r.gd)]]) },

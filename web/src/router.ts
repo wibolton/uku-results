@@ -4,6 +4,7 @@ import { chartsInit } from "./charts";
 import { FILTER_PAGES, STICKY, app, db, emptyState, esc, loadSticky, notFound, parseHash, saveSticky, setDb, setUserSet, userSet } from "./core";
 import { noteRecent } from "./search";
 import { addRowFilters, addSorting, createViews } from "./filters";
+import { createNames } from "./names";
 import { showCurrentYear } from "./shared";
 import { home, tournaments } from "./pages/home";
 import { series } from "./pages/series";
@@ -20,7 +21,9 @@ const routes = { "": home, tournaments, tournament, series, season: seasons, sea
 let lastPath: string | null = null;
 /* Tab/history title from the page's own <h1>. */
 function setTitle() {
-  const h = app.querySelector<HTMLElement>("h1"), t = h && h.textContent.replace(/\s+/g, " ").trim();
+  const h = app.querySelector<HTMLElement>("h1")?.cloneNode(true) as HTMLElement | undefined;
+  h?.querySelectorAll(".sect").forEach((n) => n.remove());  // division labels are not part of the name
+  const t = h && h.textContent.replace(/\s+/g, " ").trim();
   document.title = t && !/^UK Ultimate results$/i.test(t) ? `${t} · UK Ultimate Results` : "UK Ultimate Results";
 }
 /* Accessibility: header cells scope their column; first-cell <th> in body rows scope their row. */
@@ -114,6 +117,7 @@ async function fetchDb(url) {
     const [SQL, buf] = await Promise.all([initSqlJs({ locateFile: () => wasmUrl }), fetchDb("data/uku-web.db")]);
     setDb(new SQL.Database(buf));
     createViews();
+    createNames();
     chartsInit();
     route();
   } catch (e) {
