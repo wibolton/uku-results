@@ -33,11 +33,12 @@ function winnersStrip(rel, t) {
 }
 
 /* One game as a two-row box (home above away), winner in bold. Team rows link to the team and carry data-team for hover tracing. */
-function bkBox(g, x, yy, BW, BH, tag, cls = "") {
-  const clip = (s) => { s = s || "?"; return s.length > Math.floor(BW / 8) ? s.slice(0, Math.floor(BW / 8) - 1) + "…" : s; };
+function bkBox(g, x, yy, BW, BH, tag, cls = "", seeds: any = null) {
+  const fit = Math.floor(BW / 8) - (seeds ? 3 : 0), pad = seeds ? 29 : 9;
+  const clip = (s) => { s = s || "?"; return s.length > fit ? s.slice(0, fit - 1) + "…" : s; };
   const has = g.home_score != null && g.away_score != null;
   const hw = has && g.home_score > g.away_score, aw = has && g.away_score > g.home_score;
-  const row = (t, name, score, c, dy) => `<a class="bk-team ${c}" data-team="${t}" href="#/team/${t}"><title>${esc(name || "?")}</title><rect x="${x}" y="${yy + dy}" width="${BW}" height="${BH / 2}"/><text x="${x + 9}" y="${yy + dy + BH / 4 + 5}">${esc(clip(name))}</text><text class="sc" x="${x + BW - 9}" y="${yy + dy + BH / 4 + 5}" text-anchor="end">${has ? score : ""}</text></a>`;
+  const row = (t, name, score, c, dy) => `<a class="bk-team ${c}" data-team="${t}" href="#/team/${t}"><title>${esc(name || "?")}</title><rect x="${x}" y="${yy + dy}" width="${BW}" height="${BH / 2}"/>${seeds ? `<text class="bk-seed" x="${x + 22}" y="${yy + dy + BH / 4 + 4}" text-anchor="end">${seeds[t]}</text>` : ""}<text x="${x + pad}" y="${yy + dy + BH / 4 + 5}">${esc(clip(name))}</text><text class="sc" x="${x + BW - 9}" y="${yy + dy + BH / 4 + 5}" text-anchor="end">${has ? score : ""}</text></a>`;
   return `<g class="bk-game">${tag ? `<text class="bk-tag" x="${x}" y="${yy - 7}">${tag}</text>` : ""}<rect class="bk-box ${cls}" x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="3"/>
     <line class="bk-div" x1="${x}" x2="${x + BW}" y1="${yy + BH / 2}" y2="${yy + BH / 2}"/>${row(g.home_team_id, g.hn, g.home_score, hw ? "win" : aw ? "lose" : "", 0)}${row(g.away_team_id, g.an, g.away_score, aw ? "win" : hw ? "lose" : "", BH / 2)}</g>`;
 }
@@ -70,10 +71,17 @@ function bracketForest(gs, rankOf) {
   const best = (g) => { const a = rankOf[g.home_team_id] || 999, b = rankOf[g.away_team_id] || 999; return [Math.min(a, b), a + b, -idx.get(g)!]; };
   const roots = ordered.filter((g) => !next(g.home_team_id, g) && !next(g.away_team_id, g))
     .sort((a, b) => { const x = best(a), y = best(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-  const claimed = new Set<any>(), edges = new Set<any>();
+  /* Each game sends at most one line on: the winner to its next game or, if the winner doesn't play again, the loser. The trees are built from
+     those same lines, so a game sits beside the games it connects to and lines don't cross. */
+  const carried = (g) => {
+    const [h, a] = teamsIn(g), w = won(h, g) ? h : a, l = w === h ? a : h;
+    return next(w, g) ? w : l;
+  };
+  const feeder = (t, g) => { const p = prev(t, g); return p && carried(p) === t ? p : null; };
+  const claimed = new Set<any>();
   const build = (g) => {
     claimed.add(g);
-    return { g, kids: teamsIn(g).map((t) => { const p = prev(t, g); if (!p || claimed.has(p)) return null; edges.add(`${p.id}>${g.id}`); return { t, node: build(p) }; }) };
+    return { g, kids: teamsIn(g).map((t) => { const p = feeder(t, g); if (!p || claimed.has(p)) return null; return { t, node: build(p) }; }) };
   };
   const trees: any[] = [];
   for (const r of roots) if (!claimed.has(r)) trees.push(build(r));
@@ -92,7 +100,6 @@ function bracketForest(gs, rankOf) {
   const playedOff = buried !== trees[0] ? buried : null;
   const main = playedOff || trees[0], isFinal = !!playedOff || ranksIn(main.g) === "1,2";
 
-  const topRank = (n) => Math.min(rankOf[n.g.home_team_id] || 999, rankOf[n.g.away_team_id] || 999, ...n.kids.filter(Boolean).map((k) => topRank(k.node)));
   // Layout: leaves take vertical slots, a parent sits between its feeders, trees are stacked.
   const BW = 190, BH = 54, COL = 40, TOP = 34, STEP = BH + 12, TGAP = 34;
   const nodes: any[] = [];
@@ -101,7 +108,7 @@ function bracketForest(gs, rankOf) {
     const mine: any[] = [], ctr = { i: 0 };
     const place = (n, d) => {
       n.depth = d; mine.push(n);
-      const ks = n.kids.filter(Boolean).sort((a, b) => topRank(a.node) - topRank(b.node));  // the branch holding the best-ranked team goes on top
+      const ks = n.kids.filter(Boolean);  // in the order of the rows they feed (home above away), so two lines into one game don't cross
       if (!ks.length) { n.y = ctr.i++ * STEP; return; }
       ks.forEach((k) => { place(k.node, d + 1); if (k.node === playedOff) ctr.i++; });  // a free slot under a final that isn't the last game, for the Champion band
       n.y = ks.reduce((a, k) => a + k.node.y, 0) / ks.length;
@@ -132,18 +139,30 @@ function bracketForest(gs, rankOf) {
     return lo === 1 && hi === 2 ? "" : lo === 3 && hi === 4 ? "3rd place" : hi === lo + 1 ? `${ordinal(lo)} place` : "";
   };
 
-  // Lines: the winner's path to its next game. Where the winner doesn't play again, a dotted line follows the loser instead.
+  /* A game code such as "1v8" gives the two positions being played from, but not always in home, away order. So a team is placed by its last
+     result where there is one (winner of "1v8" moves on as 1st, loser as 8th), and by the order of the code where there isn't. */
+  const seedsOf = new Map<any, any>(), pos = new Map<any, number>();
+  for (const g of ordered) {
+    const [h, a] = teamsIn(g), m = /^\[?(\d+)v(\d+)\]?$/.exec(g.game_code || "");
+    if (!m) { pos.delete(h); pos.delete(a); continue; }
+    const x = +m[1], y = +m[2], swap = pos.get(h) === y || pos.get(a) === x;
+    seedsOf.set(g, { [h]: swap ? y : x, [a]: swap ? x : y });
+    if (g.home_score != null && g.away_score != null && g.home_score !== g.away_score) {
+      const hw = g.home_score > g.away_score;
+      pos.set(hw ? h : a, Math.min(x, y)); pos.set(hw ? a : h, Math.max(x, y));
+    } else { pos.delete(h); pos.delete(a); }
+  }
+
+  // Lines: solid for a winner, dotted for a loser (see `carried`).
   let wins = "", boxes = "";
   const link = (c, n, t) => {
     const x1 = c.x + BW, y1 = rowY(c, t), x2 = n.x, y2 = rowY(n, t), xm = (x1 + x2) / 2;
     if (x2 <= x1) return;
-    const lost = !won(t, c.g), d = `M${x1} ${y1} H${xm} V${y2} H${x2}`;
-    if (lost && next(teamsIn(c.g).find((o) => o !== t), c.g)) return;
-    wins += `<path class="bk-line${lost ? " lost" : ""}" data-team="${t}" d="${d}"/>`;
+    wins += `<path class="bk-line${won(t, c.g) ? "" : " lost"}" data-team="${t}" d="M${x1} ${y1} H${xm} V${y2} H${x2}"/>`;
   };
   for (const n of nodes) {
-    for (const t of teamsIn(n.g)) { const p = prev(t, n.g), c = p && nodeOf.get(p); if (c) link(c, n, t); }
-    boxes += bkBox(n.g, n.x, n.top, BW, BH, tagFor(n), n === main && isFinal ? "final" : "");
+    for (const t of teamsIn(n.g)) { const p = feeder(t, n.g), c = p && nodeOf.get(p); if (c) link(c, n, t); }
+    boxes += bkBox(n.g, n.x, n.top, BW, BH, tagFor(n), n === main && isFinal ? "final" : "", seedsOf.get(n.g));
   }
   const lines = wins;
   const label = (c) => { const k = (playedOff ? main.col : Dmax) - c; return k < 0 ? "Play-offs" : k === 0 ? (isFinal ? "Final" : "Last round") : isFinal && k === 1 ? "Semi-finals" : isFinal && k === 2 ? "Quarter-finals" : `Round ${c + 1}`; };
@@ -152,7 +171,7 @@ function bracketForest(gs, rankOf) {
   const champ = decided ? (f.home_score > f.away_score ? f.hn : f.an) : "";
   const champBand = champ ? `<g class="bk-champ"><rect x="${main.x}" y="${main.top + BH + 12}" width="${BW}" height="40" rx="3"/><text class="bk-champ-l" x="${main.x + BW / 2}" y="${main.top + BH + 27}" text-anchor="middle">Champion</text><text class="bk-champ-n" x="${main.x + BW / 2}" y="${main.top + BH + 44}" text-anchor="middle">${esc(champ.length > 23 ? champ.slice(0, 22) + "…" : champ)}</text></g>` : "";
   const W = colX(Dmax) + BW + 6, H = Math.max(...nodes.map((n) => n.top + BH + 12), champ ? main.top + BH + 58 : 0);
-  return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>`;
+  return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>${seedsOf.size ? '<p class="note">The small number is the position a team was playing from, taken from the schedule\'s game codes.</p>' : ""}`;
 }
 
 /** A link to every place the results came from. One sits in the details line; several get a line of their own. */
