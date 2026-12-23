@@ -161,6 +161,16 @@ test("a play-off for 2nd place doesn't hide the final", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("a tournament page links every source of its results", async () => {
+  const has = await openData("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'sources'");
+  if (!has.n) return;  // data file from before the sources table
+  const { id, n } = await openData("SELECT tournament_id id, COUNT(*) n FROM sources GROUP BY tournament_id ORDER BY n DESC, id LIMIT 1");
+  const page = await open(main.url + `#/tournament/${id}`);
+  assert.ok(n > 1);
+  assert.equal(await page.locator('.meta a[target="_blank"]').count(), n);
+  assert.deepEqual(page.problems, []);
+});
+
 test("a rematch in a knockout stage is listed both times", async () => {
   // the same two teams meeting twice under one game code are two games, not a duplicate
   const g = await openData(`SELECT tournament_id id FROM games WHERE stage = 'bracket' AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL

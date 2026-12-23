@@ -145,6 +145,13 @@ function bracketForest(gs, rankOf) {
   return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>`;
 }
 
+/** A link to every place the results came from: the schedule, and any results page or post beside it. */
+function sourceLinks(t) {
+  const list = q("SELECT label, url FROM sources WHERE tournament_id = ? ORDER BY n", [t.id]);
+  if (!list.length && t.source_url) list.push({ label: "Original schedule", url: t.source_url });  // data files before the sources table
+  return list.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ↗</a>`);
+}
+
 export function tournament({ parts }) {
   const id = +parts[1];
   const t = one("SELECT * FROM tournaments WHERE id = ?", [id]);
@@ -276,7 +283,7 @@ export function tournament({ parts }) {
     crumbs: [["Tournaments", "#/series"], ...(t.season ? [[t.season, `#/season/${t.season}`]] : [])],
     title: `${short}${t.season ? ` <span class="h-season">${esc(t.season)}</span>` : ""}`, div: t.gender, aside: podiumHtml,
     meta: metaList([sect(t.gender, t.age_category).trim(), esc(join2([label(t.category), label(t.pitch_type), t.tournament_type, t.tier])), esc(join2([t.region, t.location])),
-      seen.size ? plural(seen.size, "team") : "", games.length ? plural(games.length, "game") : "", t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Original schedule ↗</a>` : ""]),
+      seen.size ? plural(seen.size, "team") : "", games.length ? plural(games.length, "game") : "", ...sourceLinks(t)]),
   })
     + winnersStrip(rel, t)
     + jumpNav([standings.length && ["s-standings", "Standings"], ...stages.map((x) => x.nav)])
