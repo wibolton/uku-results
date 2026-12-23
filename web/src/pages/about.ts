@@ -38,7 +38,6 @@ export function about() {
       <ul>
         <li>Read the results out of each spreadsheet with a mix of automatic extraction and manual checking.</li>
         <li>Merged the many spellings of the same club and team (for example "Clapham", "Clapham Ultimate" and "Clapham Open"), and worked out each team's gender and age group.</li>
-        <li>Counted student sides that played under a nickname with their university, where we know which one it was. The nickname is on the club's page and finds it in search, and an event's standings say when a team was entered under it.</li>
         <li>Separated squads from the same club by number or name, so a club's first, second and "Dogs" teams stay distinct.</li>
         <li>Removed placeholder "BYE" entries, which are not real teams, and filled in missing tournament details such as season, surface and division where we could.</li>
       </ul>
