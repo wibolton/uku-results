@@ -161,6 +161,17 @@ test("a play-off for 2nd place doesn't hide the final", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("a rematch in a knockout stage is listed both times", async () => {
+  // the same two teams meeting twice under one game code are two games, not a duplicate
+  const g = await openData(`SELECT tournament_id id FROM games WHERE stage = 'bracket' AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
+    GROUP BY tournament_id, game_code, home_team_id, away_team_id HAVING COUNT(*) > 1 LIMIT 1`);
+  if (!g.id) return;  // none in this data
+  const { n } = await openData(`SELECT COUNT(*) n FROM games WHERE tournament_id = ${g.id} AND stage = 'bracket'`);
+  const page = await open(main.url + `#/tournament/${g.id}`);
+  assert.equal(await page.locator("#s-bracket .games tbody tr").count(), n);
+  assert.deepEqual(page.problems, []);
+});
+
 test("tables sort when a header is clicked", async () => {
   const page = await open(main.url);
   await go(page, "#/season/2024-25");
