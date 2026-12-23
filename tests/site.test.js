@@ -430,7 +430,7 @@ test("pages fit the screen from phone to desktop", async () => {
   const ids = { t: (await openData("SELECT id FROM tournaments ORDER BY n_games DESC LIMIT 1")).id, r: g };
   for (const width of [375, 430, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/clubs", "#/stats", "#/about", "#/fun", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
+    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/season/2018-19", "#/season/2024-25", "#/clubs", "#/stats", "#/about", "#/fun", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
       await go(page, h);
       const over = await page.evaluate(() => { document.querySelectorAll("#app details").forEach((d) => { d.open = true; }); return document.documentElement.scrollWidth - document.documentElement.clientWidth; });
       assert.ok(over <= 0, `${h} is ${over}px too wide at ${width}px`);
@@ -613,17 +613,37 @@ test("a club's record leaves out games between its own teams", async () => {
   assert.deepEqual(page.problems, []);
 });
 
-test("a folded season still shows its national champions", async () => {
-  const s = await openData("SELECT season FROM tournaments WHERE tournament_type = 'Nationals' GROUP BY season ORDER BY COUNT(*) DESC LIMIT 1");
-  const page = await open(main.url + `#/season/${s.season}`), champs = page.locator("#app .champions li");
-  assert.ok(await champs.count() >= 3);
-  const regional = await openData("SELECT season FROM tournaments WHERE name LIKE 'Southern Indoor Nationals%'");
-  assert.ok(!/Qualifier|Regional|Div [23]/.test(await page.locator("#app .champions").innerText()));
-  assert.ok((await champs.first().locator("b").boundingBox()).y < (await page.locator("#s-events").boundingBox()).y);
-  if (regional.season) {  // a regional event called "Nationals" crowns no national champion
-    await go(page, `#/season/${regional.season}`);
-    assert.doesNotMatch(await page.locator("#app .champions").innerText(), /Southern/);
+test("a folded season shows all its national champions, by level, surface and division", async () => {
+  const page = await open(main.url + "#/season/2018-19"), champs = page.locator("#app .champions");
+  assert.deepEqual((await champs.locator(".level").allInnerTexts()).map((t) => t.trim()), ["Club", "University", "U20", "U17", "U14"]);
+  // every top-division national of the season is there once, and nothing else
+  const top = "tournament_type = 'Nationals' AND region IS NULL AND COALESCE(tier, 'Div 1') = 'Div 1'";
+  const links = () => champs.locator("a").evaluateAll((as) => as.map((a) => +a.hash.split("/").pop()).sort((x, y) => x - y));
+  const expected = async (season) => JSON.parse((await openData(`SELECT json_group_array(id) ids FROM (SELECT id FROM tournaments WHERE season = '${season}' AND ${top} ORDER BY id)`)).ids);
+  assert.deepEqual(await links(), await expected("2018-19"));
+  assert.equal((await page.locator("#app .jump button").first().innerText()).trim(), "Champions");
+  // a winner sits under its own division and beside its own surface
+  const e = await openData("SELECT id FROM tournaments WHERE name = 'Club Mixed Beach Nationals 2018-19'");
+  const at = await champs.locator(`a[href="#/tournament/${e.id}"]`).evaluate((a) => {
+    const td = a.closest("td"), table = td.closest("table");
+    return [td.closest("tbody").querySelector(".level").innerText.trim(), td.parentElement.cells[0].innerText.trim(), table.tHead.rows[0].cells[td.cellIndex].innerText.trim()];
+  });
+  assert.deepEqual(at, ["Club", "Beach", "Mixed"]);
+  assert.ok((await champs.boundingBox()).y < (await page.locator("#s-events").boundingBox()).y);
+  for (const s of ["2001-02", "2002-03", "2013-14", "2024-25", "2025-26"]) {  // SNOUT, a regional "Nationals", schools' championships, masters
+    await go(page, `#/season/${s}`);
+    assert.deepEqual(await links(), await expected(s), s);
   }
+  assert.deepEqual(page.problems, []);
+});
+
+test("national champions leave gaps empty rather than filling them with a lower division", async () => {
+  const page = await open(main.url + "#/season/2007-08"), champs = page.locator("#app .champions");
+  assert.ok(await champs.locator("td .none").count() > 0, "events with no record show a dash");
+  await go(page, "#/season/2018-19?tier=Div%202");
+  assert.equal(await champs.count(), 0);
+  await go(page, "#/season/2018-19?gender=women");
+  assert.deepEqual((await champs.locator("thead th").allInnerTexts()).map((t) => t.trim()), ["Women's", "Women's"]);
   assert.deepEqual(page.problems, []);
 });
 
