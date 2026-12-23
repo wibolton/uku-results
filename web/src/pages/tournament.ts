@@ -70,10 +70,17 @@ function bracketForest(gs, rankOf) {
   const best = (g) => { const a = rankOf[g.home_team_id] || 999, b = rankOf[g.away_team_id] || 999; return [Math.min(a, b), a + b, -idx.get(g)!]; };
   const roots = ordered.filter((g) => !next(g.home_team_id, g) && !next(g.away_team_id, g))
     .sort((a, b) => { const x = best(a), y = best(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-  const claimed = new Set<any>(), edges = new Set<any>();
+  /* Each game sends at most one line on: the winner to its next game or, if the winner doesn't play again, the loser. The trees are built from
+     those same lines, so a game sits beside the games it connects to and lines don't cross. */
+  const carried = (g) => {
+    const [h, a] = teamsIn(g), w = won(h, g) ? h : a, l = w === h ? a : h;
+    return next(w, g) ? w : l;
+  };
+  const feeder = (t, g) => { const p = prev(t, g); return p && carried(p) === t ? p : null; };
+  const claimed = new Set<any>();
   const build = (g) => {
     claimed.add(g);
-    return { g, kids: teamsIn(g).map((t) => { const p = prev(t, g); if (!p || claimed.has(p)) return null; edges.add(`${p.id}>${g.id}`); return { t, node: build(p) }; }) };
+    return { g, kids: teamsIn(g).map((t) => { const p = feeder(t, g); if (!p || claimed.has(p)) return null; return { t, node: build(p) }; }) };
   };
   const trees: any[] = [];
   for (const r of roots) if (!claimed.has(r)) trees.push(build(r));
@@ -92,7 +99,6 @@ function bracketForest(gs, rankOf) {
   const playedOff = buried !== trees[0] ? buried : null;
   const main = playedOff || trees[0], isFinal = !!playedOff || ranksIn(main.g) === "1,2";
 
-  const topRank = (n) => Math.min(rankOf[n.g.home_team_id] || 999, rankOf[n.g.away_team_id] || 999, ...n.kids.filter(Boolean).map((k) => topRank(k.node)));
   // Layout: leaves take vertical slots, a parent sits between its feeders, trees are stacked.
   const BW = 190, BH = 54, COL = 40, TOP = 34, STEP = BH + 12, TGAP = 34;
   const nodes: any[] = [];
@@ -101,7 +107,7 @@ function bracketForest(gs, rankOf) {
     const mine: any[] = [], ctr = { i: 0 };
     const place = (n, d) => {
       n.depth = d; mine.push(n);
-      const ks = n.kids.filter(Boolean).sort((a, b) => topRank(a.node) - topRank(b.node));  // the branch holding the best-ranked team goes on top
+      const ks = n.kids.filter(Boolean);  // in the order of the rows they feed (home above away), so two lines into one game don't cross
       if (!ks.length) { n.y = ctr.i++ * STEP; return; }
       ks.forEach((k) => { place(k.node, d + 1); if (k.node === playedOff) ctr.i++; });  // a free slot under a final that isn't the last game, for the Champion band
       n.y = ks.reduce((a, k) => a + k.node.y, 0) / ks.length;
@@ -132,17 +138,15 @@ function bracketForest(gs, rankOf) {
     return lo === 1 && hi === 2 ? "" : lo === 3 && hi === 4 ? "3rd place" : hi === lo + 1 ? `${ordinal(lo)} place` : "";
   };
 
-  // Lines: the winner's path to its next game. Where the winner doesn't play again, a dotted line follows the loser instead.
+  // Lines: solid for a winner, dotted for a loser (see `carried`).
   let wins = "", boxes = "";
   const link = (c, n, t) => {
     const x1 = c.x + BW, y1 = rowY(c, t), x2 = n.x, y2 = rowY(n, t), xm = (x1 + x2) / 2;
     if (x2 <= x1) return;
-    const lost = !won(t, c.g), d = `M${x1} ${y1} H${xm} V${y2} H${x2}`;
-    if (lost && next(teamsIn(c.g).find((o) => o !== t), c.g)) return;
-    wins += `<path class="bk-line${lost ? " lost" : ""}" data-team="${t}" d="${d}"/>`;
+    wins += `<path class="bk-line${won(t, c.g) ? "" : " lost"}" data-team="${t}" d="M${x1} ${y1} H${xm} V${y2} H${x2}"/>`;
   };
   for (const n of nodes) {
-    for (const t of teamsIn(n.g)) { const p = prev(t, n.g), c = p && nodeOf.get(p); if (c) link(c, n, t); }
+    for (const t of teamsIn(n.g)) { const p = feeder(t, n.g), c = p && nodeOf.get(p); if (c) link(c, n, t); }
     boxes += bkBox(n.g, n.x, n.top, BW, BH, tagFor(n), n === main && isFinal ? "final" : "");
   }
   const lines = wins;
