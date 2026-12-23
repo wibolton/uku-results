@@ -15,10 +15,11 @@ import { club, clubs, team } from "./pages/clubs";
 import { h2h } from "./pages/h2h";
 import { stats } from "./pages/stats";
 import { about } from "./pages/about";
+import { fun } from "./pages/fun";
 /* Router, DB loading and startup. Imported last, by main.ts. */
 
 /* ---------- router ---------- */
-const routes = { "": home, tournaments, tournament, series, season: seasons, seasons, clubs, club, team, h2h, stats, about };
+const routes = { "": home, tournaments, tournament, series, season: seasons, seasons, clubs, club, team, h2h, stats, about, fun };
 let lastPath: string | null = null;
 /* Tab/history title from the page's own <h1>. */
 function setTitle() {

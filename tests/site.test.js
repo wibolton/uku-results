@@ -310,7 +310,9 @@ test("the season slider works from the keyboard and keeps its place", async () =
   const { club } = await openData("SELECT t.club_id club FROM games g JOIN teams t ON t.id = g.home_team_id GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1");
   for (const h of ["#/tournaments", "#/stats", `#/club/${club}`]) {
     await go(page, h);
-    await page.locator('#app [data-range="season_from"]').focus();
+    const range = page.locator('#app [data-range="season_from"]');
+    if (await range.isHidden()) await page.locator("#app .filter-toggle").click();  // folded on Stats
+    await range.focus();
     for (const n of [1, 2]) {
       await page.keyboard.press("ArrowRight");
       await page.waitForFunction((i) => { const e = document.activeElement; return e.dataset.range === "season_from" && +e.value === i && /season_from=/.test(location.hash); }, n);
@@ -347,6 +349,58 @@ test("rivalries are built when opened, ranked down the columns", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("fun stats: figures match the data and a chain of wins reaches the champions", async () => {
+  const page = await open(main.url + "#/stats");
+  assert.ok(await page.locator("#app .filter-fields").isHidden(), "Stats filters start folded");
+  await page.locator('#app a[href="#/fun"]').click();
+  await page.waitForSelector("#f-chain");
+  const top = await openData(`SELECT COUNT(*) w FROM games g
+    JOIN teams m ON m.id = CASE WHEN g.home_score > g.away_score THEN g.home_team_id ELSE g.away_team_id END
+    WHERE ABS(g.home_score - g.away_score) = 1 AND MAX(g.home_score, g.away_score) > 1 AND g.home_team_id != g.away_team_id
+    AND g.home_team_id IS NOT NULL AND g.away_team_id IS NOT NULL GROUP BY m.id ORDER BY w DESC LIMIT 1`);
+  assert.equal(await page.locator("#f-close tbody tr").first().locator("td.num").first().innerText(), String(top.w));
+  for (const id of ["#f-runs", "#f-unbeaten", "#f-seconds"]) assert.ok(await page.locator(`${id} tbody tr`).count(), id);
+  const tableY = async (id) => (await page.locator(`${id} table`).boundingBox()).y;
+  assert.ok(Math.abs(await tableY("#f-unbeaten") - await tableY("#f-close")) < 2, "side by side tables start level");
+  await page.fill("#chain-find", "warwick 1");
+  const options = await page.locator(".chain-pick .hits button").allInnerTexts();
+  assert.ok(options.some((o) => /Women/.test(o)) && options.some((o) => /Mixed/.test(o)), options.join());
+  await page.locator(".chain-pick .hits button", { hasText: "Women" }).first().click();
+  const steps = page.locator("#chain-out .chain li");
+  assert.ok(await steps.count() >= 2);  // the chosen team, any in between, then the champions
+  assert.match(await steps.first().innerText(), /^Warwick 1\s+beat\s/);
+  assert.match(await steps.last().innerText(), /national champions/);
+  assert.equal(await page.locator("#chain-out .chain li.champ").count(), 1);
+  assert.match(await page.evaluate(() => location.hash), /^#\/fun\?team=\d+$/);
+  assert.match(await page.locator("#chain-tag").innerText(), /Women/);
+  assert.match(await page.locator("#f-unbeaten tbody .main a").first().getAttribute("href"), /^#\/team\//);
+  const bar = page.locator("#app .fun-lists > .filters");
+  await page.locator("#f-seconds").scrollIntoViewIfNeeded();
+  assert.ok((await bar.boundingBox()).y < 100, "filters stay under the header");
+  await page.fill("#chain-find", "");
+  assert.equal(await page.locator("#chain-out .chain li").count(), 0);
+  assert.equal(await page.evaluate(() => location.hash), "#/fun");
+  await page.fill("#chain-find", "warwick 1");
+  await page.locator(".chain-pick .hits button", { hasText: "Women" }).first().click();
+  // a row opens to what its figure counts
+  for (const id of ["#f-unbeaten", "#f-close"]) {
+    const row = page.locator(`${id} tbody tr`).first();
+    assert.ok(await row.locator(".drill ul").isHidden());
+    await row.locator(".drill summary").click();
+    assert.equal(await row.locator(".drill li").count(), Number(await row.locator("td.num").first().innerText()), id);
+  }
+  const all = await page.locator("#f-close tbody").innerText();
+  assert.ok(await page.locator("#app .filter-fields").isHidden());
+  assert.equal(await page.locator('#app [data-k="type"] option[value="Nationals"]').count(), 1, "no event type filter");
+  await page.locator("#app .filter-toggle").click();
+  await page.locator('#app .filters [data-seg="gender"][data-v="women"]').click();
+  await page.waitForFunction((was) => document.querySelector("#f-close tbody")?.innerText !== was, all);
+  assert.doesNotMatch(await page.locator("#f-unbeaten tbody").innerText(), /\b(Open|Men|Mixed)\b/);
+  assert.match(await page.evaluate(() => location.hash), /team=\d+/);  // the chosen team survives a filter change
+  assert.equal(await page.locator("#chain-find").inputValue(), "Warwick 1");
+  assert.deepEqual(page.problems, []);
+});
+
 test("unknown addresses say so and offer a way out", async () => {
   const page = await open(main.url);
   for (const h of ["#/nope", "#/tournament/99999999", "#/club/99999999", "#/season/1066-67"]) {
@@ -363,7 +417,7 @@ test("pages fit the screen from phone to desktop", async () => {
   const ids = { t: (await openData("SELECT id FROM tournaments ORDER BY n_games DESC LIMIT 1")).id, r: g };
   for (const width of [375, 430, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/clubs", "#/stats", "#/about", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
+    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/clubs", "#/stats", "#/about", "#/fun", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
       await go(page, h);
       const over = await page.evaluate(() => { document.querySelectorAll("#app details").forEach((d) => { d.open = true; }); return document.documentElement.scrollWidth - document.documentElement.clientWidth; });
       assert.ok(over <= 0, `${h} is ${over}px too wide at ${width}px`);
@@ -606,6 +660,8 @@ test("identical output to the baseline site", { skip: !BASELINE_DIR && "set BASE
 test("the logo slash throws a disc without leaving the page", async () => {
   const page = await open(main.url + "#/about");
   await page.locator(".slash").hover();
+  assert.equal(await page.locator(".thrown").count(), 0, "pointing at it is not enough");
+  await page.locator(".slash").click();
   await page.waitForSelector(".thrown");
   assert.equal(await page.evaluate(() => location.hash), "#/about");
   await page.waitForSelector(".thrown", { state: "detached" });

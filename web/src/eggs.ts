@@ -35,8 +35,7 @@ function throwDisc(from: HTMLElement) {
   disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: 15 });
 }
 const slash = document.querySelector<HTMLElement>(".slash");
-slash?.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") throwDisc(slash); });
-slash?.addEventListener("click", () => throwDisc(slash));  // touch and keyboard
+slash?.addEventListener("click", () => throwDisc(slash));  // not on mouse over: the logo is passed too often
 
 /* The bear: drawn here, in the site's own colours. */
 const BEAR = `<svg class="bear" viewBox="0 0 100 92" aria-hidden="true">
@@ -48,11 +47,7 @@ const PAW = `<svg class="paw" viewBox="0 0 30 22" aria-hidden="true"><g fill="#9
 
 /* On the Warwick page the title is a button: pointing at it with a mouse, or tapping it, brings the bear up from the bottom of the header to catch a disc. */
 export function wakeBear(head: HTMLElement) {
-  const h1 = head.querySelector<HTMLElement>("h1")!;
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "title-btn";
-  b.append(...h1.childNodes); h1.append(b);
-  const peek = () => {
+  const peek = (b: HTMLElement) => {
     if (head.querySelector(".den")) return;
     const den = add(head, "den", `<div class="den-bear">${BEAR}<span class="paws">${PAW}${PAW}</span></div><div class="den-disc">${DISC}</div>`);
     den.setAttribute("aria-hidden", "true");
@@ -60,6 +55,14 @@ export function wakeBear(head: HTMLElement) {
     den.style.left = `${Math.max(8, Math.min(b.getBoundingClientRect().right - box.left + 24, box.width - den.offsetWidth - 8))}px`;
     setTimeout(() => den.remove(), 3200);  // as long as the CSS animations in style.css
   };
-  b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") peek(); });
-  b.addEventListener("click", peek);  // touch and keyboard
+  secret(head.querySelector<HTMLElement>("h1")!, peek);
+}
+
+/* Turns a heading into a quiet button: a mouse over it, or a tap or key press, plays `run`. */
+function secret(heading: HTMLElement, run: (b: HTMLElement) => void) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "title-btn";
+  b.append(...heading.childNodes); heading.append(b);
+  b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") run(b); });
+  b.addEventListener("click", () => run(b));  // touch and keyboard
 }

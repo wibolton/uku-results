@@ -547,6 +547,56 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .h2h-facts { gap: 12px 32px; } .h2h-facts > :last-child { margin-left: 0; } .h2h-facts > :last-child .form { justify-content: flex-start; }
   .h2h-hl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* Fun stats: lists side by side on a wide screen, and the chain of wins. */
+.fun-grid { display: grid; gap: 0 56px; align-items: start; }
+.fun-grid > * { min-width: 0; }
+@media (min-width: 1000px) {
+  .fun-grid { grid-template-columns: 1fr 1fr; }
+  /* Side by side, the two tables start level whether or not one has a line of explanation. */
+  .fun-grid > .sec { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
+}
+/* The filters cover every list, so they stay in reach while the lists scroll by. */
+.fun-lists { border-top: 1px solid var(--rule); margin-top: 32px; }  /* the line sits above the filters: they belong to the lists below it */
+.fun-lists > .filters { position: sticky; top: var(--bar-h); z-index: 6; background: var(--paper); margin-top: 0; padding: 14px 0 10px; }
+.fun-lists > .filters { max-height: calc(100dvh - var(--bar-h) - 72px); overflow-y: auto; }
+@media (min-width: 641px) {  /* folded behind the button on wide screens too, so the stuck bar stays slim */
+  .foldable .filter-toggle { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl); padding: 0 16px; background: var(--paper-2); border: 0; border-radius: 4px; font-size: 14px; font-weight: 600; }
+  .foldable .filter-toggle b { background: var(--navy); color: #fff; min-width: 20px; padding: 0 6px; font-size: 13px; line-height: 20px; border-radius: 10px; }
+  .foldable .filters.open .filter-toggle { background: var(--navy); color: #fff; } .foldable .filters.open .filter-toggle b { background: var(--lime); color: var(--navy); }
+  .foldable .filters:not(.open) .active-f { display: flex; flex-wrap: wrap; gap: 6px; }
+  .foldable .filters .filter-fields { display: none; }
+  .foldable .filters.open .filter-fields { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 14px 24px; align-items: end; }
+}
+.drill summary { position: relative; z-index: 2; width: max-content; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted); padding: 4px 0 0; }
+.drill summary:hover { color: var(--ink); }
+.drill ul { position: relative; z-index: 2; cursor: auto; list-style: none; margin: 8px 0 0; padding: 0; max-height: 300px; overflow-y: auto; font-weight: 500; font-size: 14px; }
+.drill li { padding: 6px 0; border-top: 1px solid var(--rule); }
+.drill li small { display: block; font-weight: 400; color: var(--muted); }
+.chain-pick { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.chain-pick { align-items: center; }
+.chain-pick .searchbox { flex: 1 1 260px; max-width: 420px; }
+.chain-pick .searchbox input { height: 44px; background: var(--paper-2); font-size: 16px; }
+.chain-pick .results { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 7; max-height: 320px; overflow: auto; border-radius: 4px; box-shadow: 0 12px 32px rgba(10, 18, 60, .25); }
+.chain-pick .hits button { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 16px; border: 0; background: none; text-align: left; font-weight: 500; }
+.chain-pick .hits button:hover, .chain-pick .hits button:focus { background: var(--lime); outline: none; }
+.chain-pick .hits button:hover .sect, .chain-pick .hits button:focus .sect { color: var(--navy); }
+.chain-pick .no-hits { margin: 0; padding: 12px 16px; }
+/* Beat the champions: the search on the left, the route beside it on a wide screen. */
+@media (min-width: 1000px) { .chain-sec { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 56px; align-items: start; } }
+#chain-out > .note:first-child { margin-top: 16px; }
+.chain { list-style: none; padding: 0; margin: 16px 0 0; }
+.chain li { position: relative; padding-left: 30px; }
+.chain li::before { content: ""; position: absolute; left: 4px; top: 3px; width: 9px; height: 20px; background: var(--navy); transform: var(--slant); z-index: 1; }
+.chain li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: 23px; bottom: -3px; width: 3px; background: var(--rule); }
+.chain b { display: block; font: 700 24px/1.1 var(--display); }
+.chain b a { text-decoration: none; } .chain b a:hover { text-decoration: underline; }
+.chain p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding: 6px 0 18px; color: var(--muted); font-size: 14px; }
+.chain p .num { font: 700 20px/1 var(--display); color: var(--ink); }
+.chain small { font-size: 13px; }
+.chain li.champ::before { background: var(--lime); }
+.chain .champ b { display: inline-block; background: var(--lime); color: var(--navy); padding: 2px 10px; }
+.chain .champ p { padding-bottom: 0; }
+
 /* Hidden extras (eggs.ts). None of them take clicks or move the page. */
 .disc { display: block; width: 100%; height: auto; }
 .thrown { position: fixed; left: 0; top: 0; width: 48px; color: var(--lime); z-index: 40; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(10, 18, 60, .35)); }

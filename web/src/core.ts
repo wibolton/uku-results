@@ -106,7 +106,7 @@ function legacyDivision(query: Record<string, any>): Record<string, any> {
 }
 /* Surface / division / gender filters stick as you move between pages; "Clear filters" wipes them. */
 export const STICKY = ["pitch", "div", "gender"];
-export const FILTER_PAGES = ["", "tournaments", "season", "seasons", "clubs", "stats"];
+export const FILTER_PAGES = ["", "tournaments", "season", "seasons", "clubs", "stats", "fun"];
 export const loadSticky = () => { try { return legacyDivision(JSON.parse(localStorage.getItem("uku-filters") || "{}")); } catch { return {}; } };
 export const saveSticky = (query) => { try { localStorage.setItem("uku-filters", JSON.stringify(Object.fromEntries(STICKY.filter((k) => query[k]).map((k) => [k, query[k]])))); } catch {} };
 export let userSet = false;
