@@ -586,3 +586,18 @@ test("identical output to the baseline site", { skip: !BASELINE_DIR && "set BASE
   }
   await a.page.close(); await b.page.close();
 });
+
+test("one-point wins are counted for clubs and teams", async () => {
+  const page = await open(main.url + "#/stats");
+  await page.locator("#app [data-tab]", { hasText: "One-point wins" }).click();
+  const first = page.locator("#app .tab-panel:not([hidden]) tbody tr").first();
+  const top = await openData(`SELECT c.name, COUNT(*) w FROM games g JOIN teams a ON a.id = g.home_team_id JOIN teams b ON b.id = g.away_team_id
+    JOIN clubs c ON c.id = CASE WHEN g.home_score > g.away_score THEN a.club_id ELSE b.club_id END
+    WHERE ABS(g.home_score - g.away_score) = 1 AND MAX(g.home_score, g.away_score) > 1 AND a.club_id != b.club_id
+    GROUP BY c.id ORDER BY w DESC LIMIT 1`);
+  assert.equal(await first.locator("td.num").first().innerText(), String(top.w));
+  await page.locator('#app [data-seg="by"][data-v="team"]').click();
+  await page.waitForSelector('#app .tab-panel:not([hidden]) tbody a[href^="#/team/"]');
+  assert.deepEqual(page.problems, []);
+});
+

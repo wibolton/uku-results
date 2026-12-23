@@ -37,6 +37,12 @@ export function stats({ query }) {
     : q(`SELECT c.id, c.name, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(*) g FROM club_results r ${joinT("r")}
         JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY c.id ORDER BY w DESC, CAST(w AS REAL) / g DESC`, ct.p);
+  // One-point games: won and lost by a single point. A 1-0 is a win recorded without a score, so it doesn't count.
+  const close = (cols, from) => q(`SELECT ${cols}, SUM(r.pf = r.pa + 1) w, SUM(r.pa = r.pf + 1) l FROM ${from} r ${joinT("r")}
+      JOIN teams tm ON tm.id = r.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}${ct.w ? " AND" : " WHERE"} MAX(r.pf, r.pa) > 1
+      GROUP BY ${byTeam ? "tm.id" : "c.id"} HAVING w > 0 ORDER BY w DESC, CAST(w AS REAL) / (w + l) DESC`, ct.p);
+  const onePoint = byTeam ? close("tm.id, tm.name, tm.gender tg, tm.age_category ta", "results") : close("c.id, c.name", "club_results");
+  const maxClose = Math.max(...onePoint.map((r) => r.w + r.l), 1);
   /* One list at a time: a section with a row of tabs and a panel per tab. */
   const tabbed = (title, key, panels, tool = "") => {
     const cur = Math.min(STATS_TAB[key] || 0, panels.length - 1);  // the tab picked last time, so changing a filter doesn't reset it
@@ -110,6 +116,8 @@ export function stats({ query }) {
       body: board(most, (r) => recordBar(withDraws(r), { max: maxG }), [["Wins", (r) => r.w], ["W–L", (r) => `${r.w}–${r.l}`], ["Win %", (r) => pct(r.w / r.g)]]) },
     { tab: "Win rate", note: `${unit}s with 20 or more recorded games.`,
       body: board(winpct, (r) => `<span class="wl"><i style="width:${(r.w / r.g) * 100}%"></i></span>`, [["Win %", (r) => pct(r.w / r.g)], ["W–L", (r) => `${r.w}–${r.l}`], ["Games", (r) => r.g, "hide-s"], ["GD", (r) => gd(r.gd)]]) },
+    { tab: "One-point wins", note: "Games won by a single point. The scores don’t show whether a game went to universe point.<span class=\"hide-s\"> The bar shows wins against losses by one.</span>",
+      body: board(onePoint, (r) => recordBar({ w: r.w, d: 0, l: r.l }, { max: maxClose }), [["Won by 1", (r) => r.w], ["Lost by 1", (r) => r.l], ["Win %", (r) => pct(r.w / (r.w + r.l)), "hide-s"]]) },
     { tab: "Rivalries", note: `${unit}s who have met most often.${byTeam ? "" : " Open a row for the team pairings."}`,
       body: '<div class="lazy"></div>' },
   ];
