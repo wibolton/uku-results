@@ -569,6 +569,22 @@ test("finishes are repeated under the header only when a filter changes them", a
   assert.deepEqual(page.problems, []);
 });
 
+test("each page is counted once, by its own address", async () => {
+  const page = await (await browser.newContext()).newPage();
+  // Stand-in for count.js that records what it is asked to count, arriving late as the real one can.
+  await page.route(/gc\.zgo\.at|goatcounter/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await r.fulfill({ status: 200, contentType: "text/javascript", body: "window.hits = []; window.goatcounter = { count: (v) => window.hits.push(v.path) };" });
+  });
+  await page.goto(main.url + "#/clubs");
+  await page.waitForFunction(() => window.hits?.length === 1, null, { timeout: 20000 });
+  await go(page, "#/clubs?sort=name");  // a filter or sort is the same page
+  await go(page, "#/seasons");
+  await go(page, "#/");
+  assert.deepEqual(await page.evaluate(() => window.hits), ["/#/clubs", "/#/seasons", "/#/"]);
+  assert.match(fs.readFileSync(path.join(SITE_DIR, "index.html"), "utf8"), /"no_onload": true/, "count.js must not also count by itself");
+});
+
 test("every script and stylesheet in index.html loads", async () => {
   const html = fs.readFileSync(path.join(SITE_DIR, "index.html"), "utf8");
   const refs = [...html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|svg))(?:\?[^"]*)?"/g)].map((m) => m[1]).filter((u) => !/^(https?:)?\/\//.test(u));
