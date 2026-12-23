@@ -324,6 +324,24 @@ th.sorted a::after, th.desc::after { content: " ↓"; } th.asc::after, th.sorted
 .filtering .more-toggle { display: none; }
 
 /* tournaments grouped by season */
+/* National champions of a season: adults and juniors side by side when there is room. */
+.champ-tables { display: grid; gap: 24px 56px; align-items: start; }
+.champs { table-layout: fixed; max-width: 760px; }
+.champs thead td, .champs tbody th[scope="row"] { width: 84px; }
+.champs thead td { border-color: var(--ink); }
+.champs .level th { font: 600 18px/1.2 var(--display); color: var(--ink); padding: 16px 0 4px; border: 0; }
+.champs tbody:first-of-type .level th { padding-top: 12px; }
+.champs th[scope="row"] { font-size: 13px; border-color: var(--rule); vertical-align: baseline; }
+.champs td, .champs th[scope="row"] { padding-top: 7px; padding-bottom: 7px; }
+.champs a { display: block; text-decoration: none; } .champs a + a { margin-top: 6px; }
+.champs b { font: 600 18px/1.15 var(--display); } .champs a:hover b { text-decoration: underline; }
+.champs small, .champs .none { font-size: 13px; color: var(--muted); }
+@media (min-width: 1000px) { .champ-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {  /* narrow label column, and links tall enough to tap */
+  .champs thead td, .champs tbody th[scope="row"] { width: 58px; }
+  .champs th:not(:first-child), .champs td:not(:first-child) { padding-left: 4px; padding-right: 4px; }
+  .champs tbody td { padding-top: 0; padding-bottom: 0; } .champs td > * { padding: 11px 0; } .champs a + a { margin: 0; padding-top: 0; }
+}
 .season-group { padding-top: 12px; background: linear-gradient(var(--rule) 0 0) no-repeat 50% 0 / calc(100% - 2 * var(--gut)) 1px; }
 .season-group[open] { padding-top: 28px; margin-bottom: 40px; background: none; }
 .season-group summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; font-size: 14px; color: var(--muted); }
