@@ -597,6 +597,9 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .chain-pick .hits button { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 16px; border: 0; background: none; text-align: left; font-weight: 500; }
 .chain-pick .hits button:hover, .chain-pick .hits button:focus { background: var(--lime); outline: none; }
 .chain-pick .hits button:hover .sect, .chain-pick .hits button:focus .sect { color: var(--navy); }
+.chain-pick .hits small, #chain-tag small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.chain-pick .hits small { display: block; }
+.chain-pick .hits button:hover small, .chain-pick .hits button:focus small { color: var(--navy); }
 .chain-pick .no-hits { margin: 0; padding: 12px 16px; }
 /* Beat the champions: the search on the left, the route beside it on a wide screen. */
 @media (min-width: 1000px) { .chain-sec { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 56px; align-items: start; } }

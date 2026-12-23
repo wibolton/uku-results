@@ -57,11 +57,21 @@ const winsOf = (team: number, f: Filter): string[] => q(`SELECT r.pf, r.pa, b.na
   ${and(f, "r.team_id = ? AND r.pf = r.pa + 1 AND r.pf > 1")} ORDER BY t.season DESC, t.name`, [...f.params, team])
   .map((r) => `<b class="num">${r.pf}–${r.pa}</b> against ${esc(r.b)}<small>${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</small>`);
 
+/* A team's name without its division word, split from what marks it as a first or second side: "Bristol Mixed 2" is Bristol, 2. */
+function side(name: string) {
+  const plain = name.replace(/\((mixed|men|women|open)\)|\b(mixed|men|women|open)\b/gi, "").replace(/\s+/g, " ").trim();
+  const m = plain.match(/^(.*) (1|2|A|B|Reserves)$/);
+  return m ? { base: m[1], mark: m[2] } : { base: plain, mark: "" };
+}
+/* "X 2" or "X Reserves" over "X 1" or plain "X", and "X B" over "X A". */
+function secondBeatFirst(winner: string, loser: string) {
+  const w = side(winner), l = side(loser);
+  return w.base === l.base && ((["2", "Reserves"].includes(w.mark) && ["1", ""].includes(l.mark)) || (w.mark === "B" && l.mark === "A"));
+}
 const seconds = (f: Filter) => q(`SELECT r.pf, r.pa, a.id aid, a.name a, b.id bid, b.name b, t.id tid, t.name event, t.season
   FROM results r JOIN teams a ON a.id = r.team_id JOIN teams b ON b.id = r.opp_id JOIN tournaments t ON t.id = r.tournament_id
-  ${and(f, `r.pf > r.pa AND a.club_id = b.club_id AND a.gender IS b.gender AND a.age_category IS b.age_category
-    AND a.name LIKE '% 2' AND b.name IN (substr(a.name, 1, length(a.name) - 2), substr(a.name, 1, length(a.name) - 1) || '1')`)}
-  ORDER BY r.pf - r.pa DESC, t.year DESC, t.name`, f.params);
+  ${and(f, "r.pf > r.pa AND a.club_id = b.club_id AND a.gender IS b.gender AND a.age_category IS b.age_category")}
+  ORDER BY r.pf - r.pa DESC, t.year DESC, t.name`, f.params).filter((r) => secondBeatFirst(r.a, r.b));
 
 /* ---------- beat the champions ---------- */
 const GENDERS = [
@@ -100,7 +110,7 @@ function winChain(from: number, to: number, { genders, age }: ReturnType<typeof 
   return chain;
 }
 /* Every senior and junior team with a recorded game. Its club's other names find it too ("Bears" for Warwick). */
-const allTeams = () => q(`SELECT t.id, t.name, t.gender, t.age_category, c.name || ' ' || COALESCE((SELECT names FROM club_aka k WHERE k.club_id = c.id), '') club
+const allTeams = () => q(`SELECT t.id, t.name, t.gender, t.age_category, c.name club_name, c.name || ' ' || COALESCE((SELECT names FROM club_aka k WHERE k.club_id = c.id), '') club
   FROM teams t JOIN clubs c ON c.id = t.club_id JOIN (SELECT team_id, COUNT(*) n FROM results GROUP BY team_id) g ON g.team_id = t.id
   WHERE t.age_category IN (${AGES.map((a) => `'${a}'`).join(", ")}) AND t.gender IN (${GENDERS.map((g) => g.genders).join(", ")}) ORDER BY g.n DESC, t.name`);
 /* Teams holding every word typed, those whose own name does first. The busiest sixty, then listed by age group and gender. */
@@ -111,6 +121,8 @@ function matching(teams, text: string) {
   return [...found.filter((t) => has(t.name)), ...found.filter((t) => !has(t.name))].slice(0, 60)
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
 }
+/* Beside the search: the chosen team's club and division, as team names alone are often shared. */
+const tagOf = (t) => `<small>${esc(t.club_name)}</small> ${sect(t.gender, t.age_category)}`;
 function chainHtml(team: any) {
   if (!team) return `<p class="note">Type your team’s name to see its route to the national champions.</p>`;
   const div = divisionOf(team), champ = champion(div);
@@ -147,7 +159,7 @@ export function fun({ query }) {
   ];
   app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1></div>
     <section class="sec chain-sec" id="f-chain"><div><h2>Beat the champions</h2>
-      <div class="chain-pick"><div class="searchbox"><input type="search" id="chain-find" placeholder="Find your team" aria-label="Find your team" autocomplete="off" enterkeyhint="go" value="${esc(team?.name || "")}"><div class="results" hidden></div></div><span id="chain-tag">${team ? sect(team.gender, team.age_category) : ""}</span></div>
+      <div class="chain-pick"><div class="searchbox"><input type="search" id="chain-find" placeholder="Find your team" aria-label="Find your team" autocomplete="off" enterkeyhint="go" value="${esc(team?.name || "")}"><div class="results" hidden></div></div><span id="chain-tag">${team ? tagOf(team) : ""}</span></div>
       </div><div id="chain-out" aria-live="polite">${chainHtml(team)}</div></section>
     <div class="fun-lists foldable">${filterBar(query, { only: [...SCOPE, "type", "season"], seasonRange: true })}
     ${tabbed("Fun lists", "fun", panels)}</div>`;
@@ -164,7 +176,7 @@ export function fun({ query }) {
   /* The choice is redrawn in place and kept in the address, so a chain can be shared. */
   const show = (next) => {  // null goes back to the start
     team = next;
-    tag.innerHTML = team ? sect(team.gender, team.age_category) : "";
+    tag.innerHTML = team ? tagOf(team) : "";
     out.innerHTML = chainHtml(team);
     const { team: _old, ...rest } = parseHash().query;
     const params = String(new URLSearchParams({ ...rest, ...(team ? { team: String(team.id) } : {}) }));
@@ -176,7 +188,7 @@ export function fun({ query }) {
   };
   const suggest = () => {
     const text = input.value.trim(), found = text.length < 2 ? [] : matching(teams, text);
-    box.innerHTML = found.length ? `<div class="hits">${found.map((t) => `<button type="button" data-team="${t.id}"><span>${esc(t.name)}</span>${sect(t.gender, t.age_category)}</button>`).join("")}</div>`
+    box.innerHTML = found.length ? `<div class="hits">${found.map((t) => `<button type="button" data-team="${t.id}"><span>${esc(t.name)}<small>${esc(t.club_name)}</small></span>${sect(t.gender, t.age_category)}</button>`).join("")}</div>`
       : text.length < 2 ? "" : `<p class="no-hits">No team matches “${esc(text)}”.</p>`;
     box.hidden = !box.innerHTML;
   };
