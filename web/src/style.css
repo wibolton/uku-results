@@ -547,14 +547,8 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .h2h-facts { gap: 12px 32px; } .h2h-facts > :last-child { margin-left: 0; } .h2h-facts > :last-child .form { justify-content: flex-start; }
   .h2h-hl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
-/* Fun stats: lists side by side on a wide screen, and the chain of wins. */
-.fun-grid { display: grid; gap: 0 56px; align-items: start; }
-.fun-grid > * { min-width: 0; }
-@media (min-width: 1000px) {
-  .fun-grid { grid-template-columns: 1fr 1fr; }
-  /* Side by side, the two tables start level whether or not one has a line of explanation. */
-  .fun-grid > .sec { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
-}
+/* Fun stats: the chain of wins and the lists. */
+.fun-lists > .tabs { max-width: 760px; }  /* a name and a figure or two: any wider and the eye loses the row */
 /* The filters cover every list, so they stay in reach while the lists scroll by. */
 .fun-lists { border-top: 1px solid var(--rule); margin-top: 32px; }  /* the line sits above the filters: they belong to the lists below it */
 .fun-lists > .filters { position: sticky; top: var(--bar-h); z-index: 6; background: var(--paper); margin-top: 0; padding: 14px 0 10px; }

@@ -206,3 +206,51 @@ export function updatedNote() {
   const t = d && new Date(d + "T12:00:00");
   return t && !isNaN(t) ? ` <span class="updated">Data last updated ${t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>` : "";
 }
+
+/* ---------- tabbed, paged lists (Stats and Fun stats) ---------- */
+const TAB: Record<string, any> = {};  // section key -> index of the tab last chosen (the key stays the same when switching clubs / teams)
+/* One list at a time: a section with a row of tabs and a panel per tab. */
+export const tabbed = (title, key, panels, tool = "") => {
+  const cur = Math.min(TAB[key] || 0, panels.length - 1);  // the tab picked last time, so changing a filter doesn't reset it
+  return `<section class="tabs" data-key="${key}" aria-label="${title}">
+    <div class="tablist" role="tablist">${panels.map((p, i) => `<button type="button" role="tab" data-tab="${i}" class="${i === cur ? "on" : ""}" aria-selected="${i === cur}">${p.tab}</button>`).join("")}</div>${tool}
+    ${panels.map((p, i) => `<div class="tab-panel" data-panel="${i}" role="tabpanel"${i === cur ? "" : " hidden"}>${p.note ? `<p class="note">${p.note}</p>` : ""}${p.body}</div>`).join("")}</section>`;
+};
+/* Ranked lists show 20 per page with Previous / Next (see initPager). */
+const PER = 20;
+export const paged = (rows: any[], html: string) => rows.length > PER
+  ? `<div class="pager" data-per="${PER}">${html}<div class="pager-nav"><button type="button" data-dir="-1">Previous</button><span></span><button type="button" data-dir="1">Next</button></div></div>`
+  : html;
+/* Switches tabs and starts the pagers. `shown` runs after a change of tab. */
+export function bindTabs(shown: () => void = () => {}) {
+  app.querySelectorAll<HTMLElement>(".tabs").forEach((sec) => sec.querySelector<HTMLElement>(".tablist")!.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]"); if (!btn) return;
+    TAB[sec.dataset.key!] = +btn.dataset.tab!;
+    sec.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => { const on = b === btn; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    sec.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
+    shown();
+  }));
+  app.querySelectorAll<HTMLElement>(".pager").forEach((el) => initPager(el));
+}
+/* Pages through a list, PER rows at a time. Table rows are all in the page and hidden or shown; a `lazy` list
+   ({ total, draw(from, to) }) builds only the rows on screen. */
+export function initPager(el: HTMLElement, lazy?: { total: number; draw: (from: number, to: number) => void }) {
+  let items: HTMLElement[] = lazy ? [] : [...el.querySelectorAll<HTMLElement>("tbody > tr")];
+  const per = +el.dataset.per!, total = lazy ? lazy.total : items.length, pages = Math.ceil(total / per);
+  const nav = el.querySelector<HTMLElement>(".pager-nav")!, label = nav.querySelector<HTMLElement>("span")!;
+  let p = 0;
+  const show = () => {
+    items.forEach((it, i) => { it.hidden = i < p * per || i >= (p + 1) * per; });
+    if (lazy) lazy.draw(p * per, (p + 1) * per);
+    label.textContent = `${fmt(p * per + 1)} to ${fmt(Math.min(total, (p + 1) * per))} of ${fmt(total)}`;
+    nav.querySelector<HTMLButtonElement>('[data-dir="-1"]')!.disabled = p === 0;
+    nav.querySelector<HTMLButtonElement>('[data-dir="1"]')!.disabled = p >= pages - 1;
+  };
+  nav.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-dir]"); if (!b) return;
+    p = Math.min(pages - 1, Math.max(0, p + +b.dataset.dir!)); show();
+    if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  });
+  el.addEventListener("resort", () => { items = [...el.querySelectorAll<HTMLElement>("tbody > tr")]; p = 0; show(); });
+  show();
+}
