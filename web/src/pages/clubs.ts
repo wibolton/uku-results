@@ -3,6 +3,7 @@ import { ENTRIES, L, app, cap, esc, fmt, gd, head, jumpNav, metaList, noMatches,
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSelect, filterSql } from "../filters";
 import { SCOPE, activeYears, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
 import { clubLike, clubOtherNames, matchedNames, otherNames, sheetNames } from "../names";
+import { wakeBear } from "../eggs";
 import { tournaments } from "./home";
 import { seasons } from "./seasons";
 /* Pages: clubs list, club, team. */
@@ -93,6 +94,7 @@ export function club({ parts, query }) {
         return duelRow({ ...withDraws(o), max: maxG, label: L.club(o.id, o.name), extra: ps.length ? pairList(ps) : "" });
       }).join("")}</div></section>` : "");
   bindFilters();
+  if (c.name === "Warwick University") wakeBear(app.querySelector<HTMLElement>(".head")!);
 }
 /* A club's teams: name with its tag, events entered, and record where scores exist. */
 const teamsTable = (teams) => collapse(`<table class="rows"><thead><tr><th>Team</th><th class="n">Events</th><th class="n">W–L</th></tr></thead><tbody>

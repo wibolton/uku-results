@@ -1,0 +1,65 @@
+/* Hidden extras: a disc thrown from the logo slash, and a bear on the Warwick page. Nothing here reads or changes results. */
+
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* A disc seen at a slight angle. It takes its colour from `color`. */
+export const DISC = `<svg class="disc" viewBox="0 0 64 32" aria-hidden="true"><ellipse cx="32" cy="18" rx="30" ry="11" fill="currentColor" opacity=".55"/><ellipse cx="32" cy="14" rx="30" ry="11" fill="currentColor"/><ellipse cx="32" cy="14" rx="19" ry="6.5" fill="none" stroke="#14205c" stroke-opacity=".45" stroke-width="1.5"/></svg>`;
+
+const add = (parent: Element, cls: string, html: string) => {
+  const el = document.createElement("div");
+  el.className = cls; el.innerHTML = html;
+  parent.appendChild(el);
+  return el;
+};
+
+/* One throw at a time, from the slash to off the right-hand edge. */
+let flying = false;
+function throwDisc(from: HTMLElement) {
+  if (flying) return;
+  flying = true;
+  const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const done = (el: Element) => { el.remove(); flying = false; };
+  if (still()) {
+    const word = add(document.body, "huck", "Huck!");
+    word.setAttribute("role", "status");
+    word.style.left = `${r.left}px`; word.style.top = `${r.bottom}px`;
+    setTimeout(() => done(word), 1500);
+    return;
+  }
+  const disc = add(document.body, "thrown", DISC);
+  disc.setAttribute("aria-hidden", "true");
+  const far = document.documentElement.clientWidth - x + 80;
+  const at = (dx: number, dy: number, tilt: number) => ({ transform: `translate(${x - 24 + dx}px, ${y - 12 + dy}px) rotate(${tilt}deg)` });
+  disc.animate([at(0, 0, -14), { ...at(far * 0.45, 46, -4), offset: 0.45 }, at(far, 6, 12)], { duration: 1300, easing: "cubic-bezier(.25,.6,.55,1)", fill: "both" })
+    .finished.then(() => done(disc), () => done(disc));
+  disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: 8 });
+}
+const slash = document.querySelector<HTMLElement>(".slash");
+slash?.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") throwDisc(slash); });
+slash?.addEventListener("click", () => throwDisc(slash));  // touch and keyboard
+
+/* The bear: drawn here, in the site's own colours. */
+const BEAR = `<svg class="bear" viewBox="0 0 100 92" aria-hidden="true">
+<g fill="#9a6a43"><circle cx="24" cy="20" r="14"/><circle cx="76" cy="20" r="14"/><ellipse cx="50" cy="52" rx="38" ry="36"/><rect x="18" y="64" width="64" height="28" rx="14"/></g>
+<g fill="#d9b48c"><circle cx="24" cy="20" r="6.5"/><circle cx="76" cy="20" r="6.5"/><ellipse cx="50" cy="65" rx="19" ry="15"/></g>
+<g fill="#111936"><circle cx="35" cy="46" r="4.5"/><circle cx="65" cy="46" r="4.5"/><ellipse cx="50" cy="58" rx="7" ry="5"/></g>
+<path d="M50 62v6M42 70q8 7 16 0" fill="none" stroke="#111936" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+const PAW = `<svg class="paw" viewBox="0 0 30 22" aria-hidden="true"><g fill="#9a6a43"><ellipse cx="15" cy="15" rx="13" ry="7"/><circle cx="6" cy="7" r="4"/><circle cx="15" cy="5" r="4"/><circle cx="24" cy="7" r="4"/></g></svg>`;
+
+/* On the Warwick page the title is a button: pointing at it with a mouse, or tapping it, brings the bear up from the bottom of the header to catch a disc. */
+export function wakeBear(head: HTMLElement) {
+  const h1 = head.querySelector<HTMLElement>("h1")!;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "title-btn";
+  b.append(...h1.childNodes); h1.append(b);
+  const peek = () => {
+    if (head.querySelector(".den")) return;
+    const den = add(head, "den", `<div class="den-bear">${BEAR}<span class="paws">${PAW}${PAW}</span></div><div class="den-disc">${DISC}</div>`);
+    den.setAttribute("aria-hidden", "true");
+    const box = head.getBoundingClientRect();
+    den.style.left = `${Math.max(8, Math.min(b.getBoundingClientRect().right - box.left + 24, box.width - den.offsetWidth - 8))}px`;
+    setTimeout(() => den.remove(), 3200);  // as long as the CSS animations in style.css
+  };
+  b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") peek(); });
+  b.addEventListener("click", peek);  // touch and keyboard
+}
