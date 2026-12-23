@@ -589,7 +589,7 @@ test("identical output to the baseline site", { skip: !BASELINE_DIR && "set BASE
 
 test("the logo slash throws a disc without leaving the page", async () => {
   const page = await open(main.url + "#/about");
-  await page.locator(".slash").click();
+  await page.locator(".slash").hover();
   await page.waitForSelector(".thrown");
   assert.equal(await page.evaluate(() => location.hash), "#/about");
   await page.waitForSelector(".thrown", { state: "detached" });

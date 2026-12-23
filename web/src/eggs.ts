@@ -34,7 +34,9 @@ function throwDisc(from: HTMLElement) {
     .finished.then(() => done(disc), () => done(disc));
   disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: 8 });
 }
-document.querySelector<HTMLElement>(".slash")?.addEventListener("click", (e) => throwDisc(e.currentTarget as HTMLElement));
+const slash = document.querySelector<HTMLElement>(".slash");
+slash?.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") throwDisc(slash); });
+slash?.addEventListener("click", () => throwDisc(slash));  // touch and keyboard
 
 /* The bear: drawn here, in the site's own colours. */
 const BEAR = `<svg class="bear" viewBox="0 0 100 92" aria-hidden="true">
