@@ -64,6 +64,8 @@ function bracketForest(gs, rankOf) {
   const prev = (t, g) => { for (let i = idx.get(g)! - 1; i >= 0; i--) if (teamsIn(ordered[i]).includes(t)) return ordered[i]; return null; };
   const next = (t, g) => { for (let i = idx.get(g)! + 1; i < ordered.length; i++) if (teamsIn(ordered[i]).includes(t)) return ordered[i]; return null; };
 
+  const won = (t, g) => { const mine = t === g.home_team_id ? g.home_score : g.away_score, theirs = t === g.home_team_id ? g.away_score : g.home_score; return mine == null || theirs == null || mine >= theirs; };
+
   // Roots: games after which neither team plays again. Best-placed first, so the first tree is the main bracket.
   const best = (g) => { const a = rankOf[g.home_team_id] || 999, b = rankOf[g.away_team_id] || 999; return [Math.min(a, b), a + b, -idx.get(g)!]; };
   const roots = ordered.filter((g) => !next(g.home_team_id, g) && !next(g.away_team_id, g))
@@ -76,11 +78,19 @@ function bracketForest(gs, rankOf) {
   const trees: any[] = [];
   for (const r of roots) if (!claimed.has(r)) trees.push(build(r));
   if (!trees.length) return "";
-  /* The final is the game between 1st and 2nd. Some qualifiers then play off for 2nd place: there the last game is 2nd v 3rd, and the final is the champion's last game, feeding into it. */
+  /* The final is the game between 1st and 2nd. Some events then play off for 2nd or 3rd place (qualifiers, triple elimination): there the
+     champion's last game is the final, and it feeds into the play-offs, sometimes several games before the last one. */
   const ranksIn = (g) => teamsIn(g).map((t) => rankOf[t]).sort().join();
   const champLast = ordered.filter((g) => teamsIn(g).some((t) => rankOf[t] === 1)).pop();
-  const playedOff = ranksIn(trees[0].g) === "2,3" ? trees[0].kids.find((k) => k && k.node.g === champLast) : null;
-  const main = playedOff ? playedOff.node : trees[0], isFinal = !!playedOff || ranksIn(main.g) === "1,2";
+  const find = (n) => n.g === champLast ? n : n.kids.reduce((found, k) => found || (k && find(k.node)), null);
+  const wonBy1st = (g) => (rankOf[g.home_team_id] === 1 ? g.home_score - g.away_score : g.away_score - g.home_score) > 0;
+  const beaten = champLast ? teamsIn(champLast).map((t) => rankOf[t]).find((r) => r !== 1) : null;
+  /* Either the very next game is 2nd v 3rd, or both sides won their way into the champion's last game (so it isn't just a semi-final with the real final missing). */
+  const wonInto = (g) => teamsIn(g).every((t) => { const p = prev(t, g); return !!p && won(t, p); });
+  const justBefore = ranksIn(trees[0].g) === "2,3" && trees[0].kids.some((k) => k && k.node.g === champLast);
+  const buried = champLast && (justBefore || (beaten >= 2 && beaten <= 4 && wonBy1st(champLast) && wonInto(champLast))) ? find(trees[0]) : null;
+  const playedOff = buried !== trees[0] ? buried : null;
+  const main = playedOff || trees[0], isFinal = !!playedOff || ranksIn(main.g) === "1,2";
 
   const topRank = (n) => Math.min(rankOf[n.g.home_team_id] || 999, rankOf[n.g.away_team_id] || 999, ...n.kids.filter(Boolean).map((k) => topRank(k.node)));
   // Layout: leaves take vertical slots, a parent sits between its feeders, trees are stacked.
@@ -93,7 +103,7 @@ function bracketForest(gs, rankOf) {
       n.depth = d; mine.push(n);
       const ks = n.kids.filter(Boolean).sort((a, b) => topRank(a.node) - topRank(b.node));  // the branch holding the best-ranked team goes on top
       if (!ks.length) { n.y = ctr.i++ * STEP; return; }
-      ks.forEach((k) => { place(k.node, d + 1); if (playedOff && k.node === main) ctr.i++; });  // a free slot under a final that isn't the last game, for the Champion band
+      ks.forEach((k) => { place(k.node, d + 1); if (k.node === playedOff) ctr.i++; });  // a free slot under a final that isn't the last game, for the Champion band
       n.y = ks.reduce((a, k) => a + k.node.y, 0) / ks.length;
     };
     place(tree, 0);
@@ -123,7 +133,6 @@ function bracketForest(gs, rankOf) {
   };
 
   // Lines: only the winner's path, from the game it won to its next game.
-  const won = (t, g) => { const mine = t === g.home_team_id ? g.home_score : g.away_score, theirs = t === g.home_team_id ? g.away_score : g.home_score; return mine == null || theirs == null || mine >= theirs; };
   let wins = "", boxes = "";
   const link = (c, n, t) => {
     const x1 = c.x + BW, y1 = rowY(c, t), x2 = n.x, y2 = rowY(n, t), xm = (x1 + x2) / 2;
