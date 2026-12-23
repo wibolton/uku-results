@@ -1,3 +1,5 @@
+# Crawlers only read robots.txt at the root of a host, https://wibolton.github.io/robots.txt,
+# which comes from another repository. This copy, under /uku-results/, is not read by them.
 User-agent: *
 Allow: /
 

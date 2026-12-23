@@ -479,7 +479,7 @@ test("pages fit the screen from phone to desktop", async () => {
   const ids = { t: (await openData("SELECT id FROM tournaments ORDER BY n_games DESC LIMIT 1")).id, r: g };
   for (const width of [375, 430, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/season/2018-19", "#/season/2024-25", "#/clubs", "#/stats", "#/about", "#/fun", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
+    for (const h of ["#/", "#/tournaments", "#/series", "#/series/uni-open-indoor-nationals", "#/seasons", "#/season/2018-19", "#/season/2024-25", "#/clubs", "#/stats", "#/about", "#/fun", "#/privacy", `#/tournament/${ids.t}`, `#/team/${ids.r.a}`, `#/h2h/${ids.r.a}/${ids.r.b}`]) {
       await go(page, h);
       const over = await page.evaluate(() => { document.querySelectorAll("#app details").forEach((d) => { d.open = true; }); return document.documentElement.scrollWidth - document.documentElement.clientWidth; });
       assert.ok(over <= 0, `${h} is ${over}px too wide at ${width}px`);
@@ -719,6 +719,15 @@ test("each page is counted once, by its own address", async () => {
   await go(page, "#/");
   assert.deepEqual(await page.evaluate(() => window.hits), ["/#/clubs", "/#/seasons", "/#/"]);
   assert.match(fs.readFileSync(path.join(SITE_DIR, "index.html"), "utf8"), /"no_onload": true/, "count.js must not also count by itself");
+});
+
+test("privacy and terms open from the footer", async () => {
+  const page = await open(main.url);
+  await page.locator('footer a[href="#/privacy"]').click();
+  await page.locator("#app h1", { hasText: "Privacy and terms" }).waitFor();
+  assert.deepEqual(await page.locator("#app h2").allInnerTexts(), ["Privacy", "Terms"]);
+  assert.equal(await page.title(), "Privacy and terms · UK Ultimate Results");
+  assert.deepEqual(page.problems, []);
 });
 
 test("every script and stylesheet in index.html loads", async () => {
