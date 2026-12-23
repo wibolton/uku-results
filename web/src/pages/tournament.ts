@@ -56,12 +56,7 @@ function bracketForest(gs, rankOf) {
   };
   const mins = (t) => { const m = /(\d{1,2})[:.](\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : 1e6; };  // "9:30" -> 570
 
-  const seen = new Set<any>(), games: any[] = [];
-  for (const g of gs) {
-    if (!g.home_team_id || !g.away_team_id || g.home_team_id === g.away_team_id) continue;
-    const k = `${g.game_code}|${g.home_team_id}|${g.away_team_id}`;
-    if (!seen.has(k)) { seen.add(k); games.push(g); }
-  }
+  const games = gs.filter((g) => g.home_team_id && g.away_team_id && g.home_team_id !== g.away_team_id);
   if (games.length < 3) return "";
   const ordered = [...games].sort((a, b) => dayKey(a.day) - dayKey(b.day) || mins(a.time) - mins(b.time) || a.id - b.id);
   const idx = new Map(ordered.map((g, i) => [g, i]));
@@ -250,11 +245,9 @@ export function tournament({ parts }) {
   /* Knockout games: a left-to-right bracket (built from the teams' paths through the games) with a list view alongside.
      If the games don't form a sensible bracket it falls back to the list, grouped by day. */
   const knockoutSection = (stage, gs) => {
-    const seen = new Set<any>(), uniq: any[] = [];
-    for (const g of gs) { const k = `${g.game_code}|${g.home_team_id}|${g.away_team_id}`; if (!seen.has(k)) { seen.add(k); uniq.push(g); } }
     // List view: best-ranked games first (the 1v2 final on top, then 3v4, 5v6...), then by time within the same level.
     const rk = (g) => [rankOf[g.home_team_id] || 999, rankOf[g.away_team_id] || 999];
-    const listed = [...uniq].sort((a, b) => { const x = rk(a), y = rk(b); return Math.min(...x) - Math.min(...y) || x[0] + x[1] - y[0] - y[1] || (a.day || "").localeCompare(b.day || "") || (a.time || "").localeCompare(b.time || "") || a.id - b.id; });
+    const listed = [...gs].sort((a, b) => { const x = rk(a), y = rk(b); return Math.min(...x) - Math.min(...y) || x[0] + x[1] - y[0] - y[1] || (a.day || "").localeCompare(b.day || "") || (a.time || "").localeCompare(b.time || "") || a.id - b.id; });
     const body = `<table class="games"><tbody>${listed.map((g) => gameRow(g, true)).join("")}</tbody></table>`;
     const chart = bracketForest(gs, rankOf);
     if (!chart) return `<section class="sec" id="s-bracket"><h2>Knockout games</h2>${body}</section>`;
