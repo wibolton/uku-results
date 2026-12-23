@@ -1,4 +1,4 @@
-/* UK Ultimate Results: visual system. The reasoning and rules are in docs/design-review.md.
+/* UK Ultimate Results: visual system.
    One device: the slash (--slant), from the logo. Colour always means something: lime = winning / you are here,
    blue / orange / teal = Open / Women / Mixed, gold / silver / bronze = placing, navy = structure.
    Breakpoints: 640px (phone layout, bottom bar) and 1000px (two columns). */

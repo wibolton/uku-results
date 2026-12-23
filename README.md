@@ -30,7 +30,6 @@ web/src/pages/*.ts  one module per page
 web/src/router.ts   routing, database loading and startup
 web/src/style.css, web/src/fonts/
 ```
-`docs/design-review.md` explains the design system: what each colour means, the components and the breakpoints.
 
 Modules use plain ES imports. Types are checked by `tsc` but `noImplicitAny` is still off; turning it on is the next step for tightening them.
 
