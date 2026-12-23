@@ -111,6 +111,10 @@ footer p { margin: 0 0 8px; max-width: 100ch; }
 .vs { font-style: normal; font-weight: 500; color: var(--lime); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; color: var(--on-navy); font-size: 14px; }
 .meta a { color: #fff; text-decoration-color: var(--on-navy); }
+.meta a i { font-style: normal; }
+/* several links to the original results: their own line, without the arrows on phones so three still fit */
+.meta .links { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+@media (max-width: 480px) { .meta .links { gap: 4px 12px; font-size: 13px; } .meta .links i { display: none; } }
 .aka { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 4px; color: #fff; font-size: 15px; overflow-wrap: anywhere; }
 @media (min-width: 1000px) { .head-in { grid-template-columns: minmax(0, 1fr) auto; } .head-aside { min-width: 380px; } }
 

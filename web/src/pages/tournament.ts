@@ -155,6 +155,13 @@ function bracketForest(gs, rankOf) {
   return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>`;
 }
 
+/** A link to every place the results came from. One sits in the details line; several get a line of their own. */
+function sourceLinks(t) {
+  const list = q("SELECT label, url FROM sources WHERE tournament_id = ? ORDER BY n", [t.id]);
+  if (!list.length && t.source_url) list.push({ label: "Original schedule", url: t.source_url });  // data files before the sources table
+  return list.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}<i> ↗</i></a>`);
+}
+
 export function tournament({ parts }) {
   const id = +parts[1];
   const t = one("SELECT * FROM tournaments WHERE id = ?", [id]);
@@ -282,11 +289,13 @@ export function tournament({ parts }) {
   }).sort((a, b) => a.o - b.o);
   const rel = relatedEvents(t), short = esc(noSplit(bareName(t.name, t.season)));
   const sib = rel.siblings.length ? `<section class="sec"><h2>Also in ${esc(t.season)}</h2><p class="sibs">${rel.siblings.map((x) => `<a class="mark ${divClass(x.gender)}" href="#/tournament/${x.id}">${esc(noSplit(bareName(x.name, x.season)))}</a>`).join("")}</p></section>` : "";
+  const links = sourceLinks(t);
   app.innerHTML = head({
     crumbs: [["Tournaments", "#/series"], ...(t.season ? [[t.season, `#/season/${t.season}`]] : [])],
     title: `${short}${t.season ? ` <span class="h-season">${esc(t.season)}</span>` : ""}`, div: t.gender, aside: podiumHtml,
     meta: metaList([sect(t.gender, t.age_category).trim(), esc(join2([label(t.category), label(t.pitch_type), t.tournament_type, t.tier])), esc(join2([t.region, t.location])),
-      seen.size ? plural(seen.size, "team") : "", games.length ? plural(games.length, "game") : "", t.source_url ? `<a href="${esc(t.source_url)}" target="_blank" rel="noopener">Original schedule ↗</a>` : ""]),
+      seen.size ? plural(seen.size, "team") : "", games.length ? plural(games.length, "game") : "", links.length === 1 && links[0]])
+      + (links.length > 1 ? `<span class="links">${links.join("")}</span>` : ""),
   })
     + winnersStrip(rel, t)
     + jumpNav([standings.length && ["s-standings", "Standings"], ...stages.map((x) => x.nav)])

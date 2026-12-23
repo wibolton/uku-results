@@ -161,6 +161,16 @@ test("a play-off for 2nd place doesn't hide the final", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("a tournament page links every source of its results", async () => {
+  const has = await openData("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'sources'");
+  if (!has.n) return;  // data file from before the sources table
+  const { id, n } = await openData("SELECT tournament_id id, COUNT(*) n FROM sources GROUP BY tournament_id ORDER BY n DESC, id LIMIT 1");
+  const page = await open(main.url + `#/tournament/${id}`);
+  assert.ok(n > 1);
+  assert.equal(await page.locator('.meta a[target="_blank"]').count(), n);
+  assert.deepEqual(page.problems, []);
+});
+
 test("a final followed by several play-offs is still drawn as the final", async () => {
   // triple elimination: 1v2 is played, then games for 2nd and 3rd follow (event 780 is one)
   const { id } = await openData(`SELECT f.tournament_id id FROM games f JOIN games p ON p.tournament_id = f.tournament_id AND p.game_code = '3v4' AND p.id > f.id
