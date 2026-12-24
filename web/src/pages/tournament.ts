@@ -171,7 +171,7 @@ function bracketForest(gs, rankOf) {
   const champ = decided ? (f.home_score > f.away_score ? f.hn : f.an) : "";
   const champBand = champ ? `<g class="bk-champ"><rect x="${main.x}" y="${main.top + BH + 12}" width="${BW}" height="40" rx="3"/><text class="bk-champ-l" x="${main.x + BW / 2}" y="${main.top + BH + 27}" text-anchor="middle">Champion</text><text class="bk-champ-n" x="${main.x + BW / 2}" y="${main.top + BH + 44}" text-anchor="middle">${esc(champ.length > 23 ? champ.slice(0, 22) + "…" : champ)}</text></g>` : "";
   const W = colX(Dmax) + BW + 6, H = Math.max(...nodes.map((n) => n.top + BH + 12), champ ? main.top + BH + 58 : 0);
-  return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>${seedsOf.size ? '<p class="note">The small number is the position a team was playing from, taken from the schedule\'s game codes.</p>' : ""}`;
+  return `<div class="bk-wrap"><svg class="bk-svg bk-poster" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W * 0.8)}px" role="img" aria-label="Knockout bracket">${heads}${lines}${boxes}${champBand}</svg></div>`;
 }
 
 /** A link to every place the results came from. One sits in the details line; several get a line of their own. */
