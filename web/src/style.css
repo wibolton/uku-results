@@ -21,6 +21,7 @@
   --lime: #c8f03a;
   --open: #2563eb; --women: #d9560b; --mixed: #0d8a6a;
   --gold: #efbd2f; --silver: #b3bccb; --bronze: #cf8d57;
+  --up: #2e7d12; --down: #c22f45;  /* placed above / below the seeding; used for nothing else */
   --lost: #c3cae0;        /* lost part of a record bar, quiet bars */
   --drawn: #8790ab;
   --slant: skewX(-14deg);
@@ -677,3 +678,31 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .dg-info { font-size: 14px; }
   .dg-result { font-size: 18px; }
 }
+
+/* ---- seeding ---- */
+.mv { display: inline-block; min-width: 30px; margin-left: 4px; text-align: left; font: 600 13px var(--text); }
+.mv.up { color: var(--up); } .mv.down { color: var(--down); } .mv.level { color: var(--muted); }
+.t-sub .mv { margin-left: 2px; }
+.st[data-view="table"] .st-seeding, .st[data-view="seeding"] .st-table { display: none; }
+.st:not(.seeds) .sd-col { display: none; }
+.st-more { display: block; margin-left: auto; min-height: var(--ctl); padding: 0; background: none; border: 0; font-size: 14px; font-weight: 500; text-decoration: underline; cursor: pointer; }
+.sd-story { margin: 4px 0 10px; font-size: 14px; }
+.sd-story a { font-weight: 600; }
+.sd { max-width: 440px; }
+.sd-head { display: grid; grid-template-columns: 112px 1fr; font: 500 13px var(--text); color: var(--muted); border-bottom: 1px solid var(--ink); padding-bottom: 6px; }
+.sd-body { display: grid; grid-template-columns: 112px minmax(0, 1fr); }
+.sd ol { list-style: none; margin: 0; padding: 0; }
+.sd li { display: flex; align-items: center; gap: 8px; height: 36px; border-bottom: 1px solid var(--rule); box-sizing: border-box; }
+.sd li .place { flex: none; }
+.sd-team { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; font-size: 14px; }
+.sd-team a { text-decoration: none; }
+.sd svg { display: block; overflow: visible; }
+.sd svg text { font: 500 12px var(--text); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.sd svg path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.sd svg .big path { stroke-width: 2.5; }
+.sd svg circle { fill: currentColor; }
+.sd svg .up { color: var(--up); } .sd svg .down { color: var(--down); } .sd svg .level { color: var(--drawn); }
+.sd svg .hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
+.sd g, .sd li { transition: opacity .15s; }
+.sd.dim g:not(.hl), .sd.dim li:not(.hl) { opacity: .2; }
+.sd li.hl { background: var(--paper-2); }

@@ -848,3 +848,18 @@ test("the Warwick title wakes a bear, and only there", async () => {
   assert.equal(await page.locator("#app h1 button").count(), 0);
   assert.deepEqual(page.problems, []);
 });
+
+test("a seeded event folds seed movement away until asked and draws seed to finish", async () => {
+  const has = await openData("SELECT COUNT(*) n FROM pragma_table_info('standings') WHERE name = 'seed'");
+  if (!has.n) return;  // data file from before seedings
+  const { id, n } = await openData("SELECT tournament_id id, COUNT(seed) n FROM standings GROUP BY tournament_id HAVING n >= 8 AND n = COUNT(*) ORDER BY id DESC LIMIT 1");
+  const page = await open(main.url + `#/tournament/${id}`);
+  const seedHead = page.locator(".standings th.sd-col").first();
+  assert.ok(!await seedHead.isVisible(), "seed column shown before being asked for");
+  await page.locator(".st-more").click();
+  assert.ok(await seedHead.isVisible());
+  assert.equal(await page.locator(".st-more").getAttribute("aria-expanded"), "true");
+  await page.locator(".st .seg button", { hasText: "Seeding" }).click();
+  assert.equal(await page.locator(".sd svg g").count(), n);
+  assert.deepEqual(page.problems, []);
+});
