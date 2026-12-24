@@ -1,7 +1,7 @@
 import { tableToggle } from "../charts";
 import { ENTRIES, L, app, cap, esc, fmt, gd, head, jumpNav, metaList, noMatches, notFound, one, plural, q, sect } from "../core";
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSelect, filterSql } from "../filters";
-import { SCOPE, activeYears, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
+import { SCOPE, activeYears, bindSeasonPick, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
 import { clubLike, clubOtherNames, matchedNames, otherNames, sheetNames } from "../names";
 import { wakeBear } from "../eggs";
 import { tournaments } from "./home";
@@ -94,6 +94,7 @@ export function club({ parts, query }) {
         return duelRow({ ...withDraws(o), max: maxG, label: L.club(o.id, o.name), extra: ps.length ? pairList(ps) : "" });
       }).join("")}</div></section>` : "");
   bindFilters();
+  bindSeasonPick(history, { teams: teams.length > 1 });
   if (c.name === "Warwick University") wakeBear(app.querySelector<HTMLElement>(".head")!);
 }
 /* A club's teams: name with its tag, events entered, and record where scores exist. */
@@ -134,4 +135,5 @@ export function team({ parts, query }) {
     + (opps.length ? `<section class="sec" id="s-opps"><h2>Most-played opponents</h2>${recordLegend}<div class="duels">${opps.map((o) => duelRow({ ...withDraws(o), max: maxG, label: L.teamPage(o.id, o.name, o.og !== tm.gender ? o.og : null, o.oa !== tm.age_category ? o.oa : null), action: h2hLink(id, o.id, tm.name, o.name) })).join("")}</div></section>` : "")
     + sheetNames(id);
   bindFilters();
+  bindSeasonPick(history.map((h) => ({ ...h, tg: tm.gender })));
 }

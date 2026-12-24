@@ -466,6 +466,11 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .chart { display: block; max-width: none; }
 .chart text { font: 12px var(--text); fill: var(--muted); } .chart text.ink { fill: var(--ink); font-weight: 600; } .chart text.on-medal { fill: var(--ink); font-weight: 700; }
 .chart .hit:hover { fill: rgba(20, 32, 92, .06); }
+.chart .hit[data-pick] { cursor: pointer; } .chart .hit:focus:not(:focus-visible) { outline: none; } .chart .hit[aria-pressed="true"] { fill: rgba(20, 32, 92, .12); }
+.pick { max-width: 760px; margin: 20px 0; }
+.pick-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; scroll-margin: var(--bar-h) 0 80px; }
+.pick-head span { color: var(--muted); font-size: 14px; }
+.pick-head .btn-s { margin-left: auto; border: 0; cursor: pointer; font-family: inherit; }
 .chart [tabindex]:focus-visible { outline: 2px solid var(--open); outline-offset: -2px; }
 #chart-tip { position: fixed; z-index: 50; pointer-events: none; background: var(--navy); color: #fff; padding: 8px 12px; border-radius: 4px; font-size: 13px; line-height: 1.4; max-width: 300px; display: flex; flex-direction: column; }
 #chart-tip span { color: var(--on-navy); }

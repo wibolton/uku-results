@@ -101,11 +101,40 @@ export function seasonTimeline(rowsAsc) {
     if (!r) return { label: s, short: shortSeason(s), value: null, events: 0, tip: [s, "No entries"] };
     const medals = { g: r.gold, s: r.silver, b: r.bronze };
     const medalTxt = [r.gold && `${r.gold} first`, r.silver && `${r.silver} second`, r.bronze && `${r.bronze} third`].filter(Boolean).join(", ");
-    return { label: s, short: shortSeason(s), medals, value: r.g ? (r.w / r.g) * 100 : null, events: r.events, faint: r.g > 0 && r.g < 5,
+    return { pick: s, label: s, short: shortSeason(s), medals, value: r.g ? (r.w / r.g) * 100 : null, events: r.events, faint: r.g > 0 && r.g < 5,
       tip: [s, r.g ? `${pct(r.w / r.g)} wins (${r.w}–${r.l})` : "No game scores recorded", r.g ? `${r.g} game${r.g === 1 ? "" : "s"}` : "", `${r.events} event${r.events === 1 ? "" : "s"} entered`, medalTxt] };
   });
-  return winLineChart(items, { sw: slotWidth(items.length), h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals" })
-    + `<p class="note">Line: win % each season. Bars: events entered. Gaps are seasons with no game scores.</p>`;
+  return winLineChart(items, { sw: slotWidth(items.length), h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals. Pick a season to list its results." })
+    + `<p class="note">Line: win % each season. Bars: events entered. Gaps are seasons with no game scores. Pick a season to see its results.</p><div class="pick" aria-live="polite" hidden></div>`;
+}
+/* Picking a season on the timeline lists its results under the chart, best finish first, so the chart stays in view.
+   Picking it again closes the list. The choice is kept with the history entry, so Back returns to it. */
+export function bindSeasonPick(rows: any[], opts: { teams?: boolean } = {}) {
+  const sec = app.querySelector<HTMLElement>("#s-seasons"); if (!sec) return;
+  const box = sec.querySelector<HTMLElement>(".pick")!, cols = [...sec.querySelectorAll<SVGElement>("[data-pick]")];
+  let picked: string | null = null;
+  const show = (season: string | null) => {
+    picked = season;
+    cols.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.pick === season)));
+    box.hidden = !season;
+    const mine = rows.filter((h) => h.season === season).sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name));
+    const total = mine.reduce((t, h) => ({ g: t.g + h.g, w: t.w + (h.w || 0), d: t.d + (h.d || 0), l: t.l + (h.l || 0) }), { g: 0, w: 0, d: 0, l: 0 });
+    box.innerHTML = season ? `<div class="pick-head"><h3>${L.season(season)}</h3><span>${plural(new Set(mine.map((h) => h.id)).size, "event")}${total.g ? ` · ${recordText(total)}` : ""}</span><button type="button" class="btn-s">Close</button></div>${historyTable(mine, { ...opts, seasons: false })}` : "";
+  };
+  const pick = (season: string | null) => {
+    show(season === picked ? null : season);
+    history.replaceState({ ...history.state, season: picked }, "");
+    const tip = document.getElementById("chart-tip"); if (tip) tip.hidden = true;
+  };
+  cols.forEach((c) => {
+    c.addEventListener("click", () => { pick(c.dataset.pick!); if (picked) box.querySelector(".pick-head")!.scrollIntoView({ block: "nearest" }); });
+    c.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter" || (e as KeyboardEvent).key === " ") { e.preventDefault(); pick(c.dataset.pick!); } });
+  });
+  box.addEventListener("click", (e) => {
+    if (!(e.target as HTMLElement).closest(".pick-head button")) return;
+    const col = cols.find((c) => c.dataset.pick === picked); pick(null); (col as SVGElement | undefined)?.focus();
+  });
+  if (rows.some((h) => h.season === history.state?.season)) show(history.state.season);
 }
 export const seasonTable = (rows) => `<table><thead><tr><th>Season</th><th class="n" title="First places">1st</th><th class="n" title="Second places">2nd</th><th class="n" title="Third places">3rd</th><th class="n">Games</th><th class="n">W–L</th><th class="n">Win %</th><th class="n hide-s">GD</th></tr></thead><tbody>
   ${rows.map((x) => `<tr><td>${L.season(x.season)}</td>${med(x.gold, "medal g")}${med(x.silver, "medal s")}${med(x.bronze, "medal b")}<td class="n num dim">${x.g || "–"}</td><td class="n num">${x.g ? `${x.w}–${x.l}` : "–"}</td><td class="n num">${x.g ? pct(x.w / x.g) : "–"}</td><td class="n num hide-s">${x.g ? gd(x.gd) : "–"}</td></tr>`).join("")}</tbody></table>`;
@@ -149,12 +178,12 @@ export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = 
 }
 
 /* Tournament history for a club (teams: true adds the team) or a single team: place first, then the event. */
-export function historyTable(rows, { teams = false } = {}) {
+export function historyTable(rows, { teams = false, seasons: bySeason = true } = {}) {
   if (!rows.length) return noMatches("results");
   const name = (h) => esc(join2([h.team, nonSenior(h.ta)]));
-  return collapse(`<table class="rows"><thead><tr><th>Place</th><th>Tournament</th><th class="hide-s">Season</th>${teams ? '<th class="hide-s">Team</th>' : ""}<th class="n">W–L</th><th class="n hide-s">GD</th></tr></thead><tbody>
-    ${rows.map((h) => `<tr><td class="pl">${place(h.rank)}${h.rank && h.field >= h.rank ? `<small class="hide-m"> of ${h.field}</small>` : ""}</td><td class="main"><span class="mark ${divClass(h.tg)}">${L.t(h.id, h.name, h.season)}</span><span class="t-sub only-s">${esc(h.season)}${teams ? ` · ${name(h)}` : ""}</span></td>
-      <td class="hide-s">${L.season(h.season)}</td>${teams ? `<td class="hide-s">${L.teamPage(h.team_id, h.team)}${sect(null, h.ta)}</td>` : ""}<td class="n num">${h.g ? recordText(h) : '<span class="dim" title="No game scores recorded">–</span>'}</td><td class="n num hide-s">${h.g ? gd(h.gd) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table>`, rows.length, 10);
+  return collapse(`<table class="rows"><thead><tr><th>Place</th><th>Tournament</th>${bySeason ? '<th class="hide-s">Season</th>' : ""}${teams ? '<th class="hide-s">Team</th>' : ""}<th class="n">W–L</th><th class="n hide-s">GD</th></tr></thead><tbody>
+    ${rows.map((h) => `<tr><td class="pl">${place(h.rank)}${h.rank && h.field >= h.rank ? `<small class="hide-m"> of ${h.field}</small>` : ""}</td><td class="main"><span class="mark ${divClass(h.tg)}">${L.t(h.id, h.name, h.season)}</span>${bySeason || teams ? `<span class="t-sub only-s">${[bySeason && esc(h.season), teams && name(h)].filter(Boolean).join(" · ")}</span>` : ""}</td>
+      ${bySeason ? `<td class="hide-s">${L.season(h.season)}</td>` : ""}${teams ? `<td class="hide-s">${L.teamPage(h.team_id, h.team)}${sect(null, h.ta)}</td>` : ""}<td class="n num">${h.g ? recordText(h) : '<span class="dim" title="No game scores recorded">–</span>'}</td><td class="n num hide-s">${h.g ? gd(h.gd) : '<span class="dim">–</span>'}</td></tr>`).join("")}</tbody></table>`, rows.length, 10);
 }
 /* W–D–L, win % and goal difference for a club or team page, following the page's filters. The header has the all-time
    finishes, so `titles` is only passed when a filter makes them different. */
