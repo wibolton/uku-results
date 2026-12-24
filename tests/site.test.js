@@ -222,6 +222,30 @@ test("tables sort when a header is clicked", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("every column of the season club table sorts", async () => {
+  const page = await open(main.url);
+  await go(page, "#/season/2024-25");
+  const heads = page.locator("#s-table table.rows thead th a");
+  const n = await heads.count();
+  assert.ok(n >= 10, `expected a sortable header per column, found ${n}`);
+  for (let i = 0; i < n; i++) {
+    const a = heads.nth(i);
+    const label = (await a.innerText()).trim();
+    if (label === "#") continue;  // the rank column goes back to the default order
+    await a.click();
+    await page.waitForFunction((t) => document.querySelector("#s-table table.rows thead th.sorted")?.textContent.trim() === t, label, { timeout: 5000 });
+    const th = page.locator("#s-table table.rows thead th.sorted");
+    assert.ok(await th.getAttribute("aria-sort"), `${label} has no aria-sort after a click`);
+  }
+  // Club name sorts A to Z on the first click.
+  await page.locator("#s-table table.rows thead th a", { hasText: /^Club$/ }).click();
+  await page.waitForFunction(() => document.querySelector("#s-table table.rows thead th.sorted")?.textContent.trim() === "Club");
+  const names = await page.locator("#s-table table.rows tbody tr td.main").allInnerTexts();
+  const sorted = [...names].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
+  assert.deepEqual(names.slice(0, 5), sorted.slice(0, 5));
+  assert.deepEqual(page.problems, []);
+});
+
 test("one Division filter replaces competition + team age, and old links still work", async () => {
   const page = await open(main.url);
   await go(page, "#/tournaments");
