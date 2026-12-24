@@ -417,6 +417,20 @@ test("rivalries are built when opened, ranked down the columns", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("dynasties are on the stats page, not fun stats", async () => {
+  const page = await open(main.url + "#/stats");
+  await page.getByRole("tab", { name: "Dynasties" }).click();
+  assert.ok(await page.locator(".tab-panel:not([hidden]) tbody tr").count() > 0, "no dynasties listed on stats");
+  assert.match(await page.locator(".tab-panel:not([hidden]) tbody .main a").first().getAttribute("href"), /^#\/club\//);
+  await page.locator('#app .unit button[data-v="team"]').click();
+  await page.getByRole("tab", { name: "Dynasties" }).click();
+  assert.match(await page.locator(".tab-panel:not([hidden]) tbody .main a").first().getAttribute("href"), /^#\/team\//, "teams switch");
+  await page.goto(main.url + "#/fun");
+  await page.waitForSelector("#app h1");
+  assert.equal(await page.getByRole("tab", { name: "Dynasties" }).count(), 0);
+  assert.deepEqual(page.problems, []);
+});
+
 test("fun stats: figures match the data and a chain of wins reaches the champions", async () => {
   const page = await open(main.url + "#/stats");
   assert.ok(await page.locator("#app .filter-fields").isHidden(), "Stats filters start folded");
@@ -433,7 +447,7 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
   await show("Seconds beat firsts");  // however the two sides are named
   const firsts = await page.locator("#f-seconds tbody").textContent();
   for (const pair of ["Hooves Reserves beat Hooves", "Reading Juniors B beat Reading Juniors A", "Black Sheep 2 beat Black Sheep Open"]) assert.ok(firsts.includes(pair), pair);
-  for (const [name, id] of [["Dynasties", "#f-runs"], ["Seconds beat firsts", "#f-seconds"], ["Unbeaten champions", "#f-unbeaten"]]) {
+  for (const [name, id] of [["Seconds beat firsts", "#f-seconds"], ["Unbeaten champions", "#f-unbeaten"]]) {
     await show(name);
     assert.ok(await page.locator(`${id} tbody tr:visible`).count(), id);
   }
