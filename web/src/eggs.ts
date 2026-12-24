@@ -60,6 +60,28 @@ async function throwDisc(from: HTMLElement) {
 const slash = document.querySelector<HTMLElement>(".slash");
 slash?.addEventListener("click", () => throwDisc(slash));  // not on mouse over: the logo is passed too often
 
+/* Wedding confetti: petals, dots and hearts that flutter down the screen, one shower at a time. */
+const CONFETTI = ["#f4a9be", "#e8718f", "#f7d9c4", "#e2b94b", "#c9b6e4", "#ffffff"];
+let showering = false;
+export function confetti() {
+  if (showering || still()) return;  // with reduced motion there is none
+  showering = true;
+  const end = (el: Element) => { el.remove(); showering = false; };
+  const sky = add(document.body, "confetti", "");
+  sky.setAttribute("aria-hidden", "true");
+  const height = innerHeight + 40;
+  const falls = Array.from({ length: 110 }, (_, i) => {
+    const bit = add(sky, ["petal", "dot", "heart"][i % 3], i % 3 === 2 ? "♥" : "");
+    bit.style.color = CONFETTI[i % CONFETTI.length];
+    const x = between(0, 100), sway = between(20, 60) * (Math.random() < 0.5 ? -1 : 1), spin = between(-540, 540);
+    const at = (f: number, side: number) => ({ offset: f, transform: `translate(${side}px, ${f * height - 20}px) rotate(${spin * f}deg) rotateX(${f * 900}deg)` });
+    bit.style.left = `${x}%`;
+    return bit.animate([at(0, 0), at(0.25, sway), at(0.5, 0), at(0.75, -sway), at(1, 0)],
+      { duration: between(2200, 3800), delay: between(0, 700), fill: "both" }).finished;
+  });
+  Promise.all(falls).then(() => end(sky), () => end(sky));
+}
+
 /* The bear: drawn here, in the site's own colours. */
 const BEAR = `<svg class="bear" viewBox="0 0 100 92" aria-hidden="true">
 <g fill="#9a6a43"><circle cx="24" cy="20" r="14"/><circle cx="76" cy="20" r="14"/><ellipse cx="50" cy="52" rx="38" ry="36"/><rect x="18" y="64" width="64" height="28" rx="14"/></g>
