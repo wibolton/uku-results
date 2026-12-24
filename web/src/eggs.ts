@@ -12,13 +12,15 @@ const add = (parent: Element, cls: string, html: string) => {
   return el;
 };
 
-/* One throw at a time, from the slash to off the right-hand edge. */
+/* One throw at a time, from the slash to off the right-hand edge. It flies as a disc does (game/flight.ts), seen from above,
+   and no two releases are the same: speed, tilt and backhand or forehand all vary. */
 let flying = false;
-function throwDisc(from: HTMLElement) {
+const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+async function throwDisc(from: HTMLElement) {
   if (flying) return;
   flying = true;
   const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const done = (el: Element) => { el.remove(); flying = false; };
+  const done = (el?: Element) => { el?.remove(); flying = false; };
   if (still()) {
     const word = add(document.body, "huck", "Huck!");
     word.setAttribute("role", "status");
@@ -26,13 +28,23 @@ function throwDisc(from: HTMLElement) {
     setTimeout(() => done(word), 1500);
     return;
   }
+  const { fly } = await import("./game/flight").catch((e) => { done(); throw e; });
+  const speed = between(17, 24);
+  const path = fly({ speed, launchDeg: between(5, 10), noseDeg: between(8, 11), rollDeg: between(-28, 28), spin: speed * 3.6, forehand: Math.random() < 0.35, height: 1, windX: 0, windY: 0 });
   const disc = add(document.body, "thrown", DISC);
   disc.setAttribute("aria-hidden", "true");
-  const far = document.documentElement.clientWidth - x + 80;
-  const at = (dx: number, dy: number, tilt: number) => ({ transform: `translate(${x - 24 + dx}px, ${y - 12 + dy}px) rotate(${tilt}deg)` });
-  disc.animate([at(0, 0, -14), { ...at(far * 0.45, 46, -4), offset: 0.45 }, at(far, 6, 12)], { duration: 2600, easing: "cubic-bezier(.25,.6,.55,1)", fill: "both" })
-    .finished.then(() => done(disc), () => done(disc));
-  disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: 15 });
+  const end = path[path.length - 1], along = (document.documentElement.clientWidth - x + 80) / end.x;  // pixels per metre to reach the edge
+  const across = Math.max(along, 14);  // the curve stays visible on a narrow screen
+  const curve = (p: (typeof path)[number]) => -p.y * across - (p.z - 1) * across * 0.3;
+  const flip = y + Math.min(...path.map(curve)) < 10 ? -1 : 1;  // the slash is near the top: a throw that would leave that way is mirrored
+  const step = Math.max(1, Math.floor(path.length / 50));
+  const frames = path.filter((_, i) => i % step === 0 || i === path.length - 1).map((p) => {
+    const bank = Math.max(-35, Math.min(35, (Math.atan2(p.n[1], p.n[2]) * 180) / Math.PI));
+    return { offset: p.time / end.time, transform: `translate(${x - 24 + p.x * along}px, ${y - 12 + Math.max(10 - y, curve(p) * flip)}px) rotate(${-bank * flip}deg)` };
+  });
+  const duration = (end.time / 1.6) * 1000;
+  disc.animate(frames, { duration, fill: "both" }).finished.then(() => done(disc), () => done(disc));
+  disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: Math.ceil(duration / 170) });
 }
 const slash = document.querySelector<HTMLElement>(".slash");
 slash?.addEventListener("click", () => throwDisc(slash));  // not on mouse over: the logo is passed too often
