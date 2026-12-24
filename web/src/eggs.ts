@@ -31,18 +31,29 @@ async function throwDisc(from: HTMLElement) {
   const { fly } = await import("./game/flight").catch((e) => { done(); throw e; });
   const speed = between(17, 24);
   const path = fly({ speed, launchDeg: between(5, 10), noseDeg: between(8, 11), rollDeg: between(-28, 28), spin: speed * 3.6, forehand: Math.random() < 0.35, height: 1, windX: 0, windY: 0 });
+  const shadow = add(document.body, "thrown-shadow", "");  // added first, so the disc passes over it
   const disc = add(document.body, "thrown", DISC);
   disc.setAttribute("aria-hidden", "true");
+  shadow.setAttribute("aria-hidden", "true");
   const end = path[path.length - 1], along = (document.documentElement.clientWidth - x + 80) / end.x;  // pixels per metre to reach the edge
   const across = Math.max(along, 14);  // the curve stays visible on a narrow screen
   const curve = (p: (typeof path)[number]) => -p.y * across - (p.z - 1) * across * 0.3;
   const flip = y + Math.min(...path.map(curve)) < 10 ? -1 : 1;  // the slash is near the top: a throw that would leave that way is mirrored
   const step = Math.max(1, Math.floor(path.length / 50));
-  const frames = path.filter((_, i) => i % step === 0 || i === path.length - 1).map((p) => {
+  const points = path.filter((_, i) => i % step === 0 || i === path.length - 1);
+  const top = (p: (typeof path)[number]) => y - 12 + Math.max(10 - y, curve(p) * flip);
+  const frames = points.map((p) => {
     const bank = Math.max(-35, Math.min(35, (Math.atan2(p.n[1], p.n[2]) * 180) / Math.PI));
-    return { offset: p.time / end.time, transform: `translate(${x - 24 + p.x * along}px, ${y - 12 + Math.max(10 - y, curve(p) * flip)}px) rotate(${-bank * flip}deg)` };
+    return { offset: p.time / end.time, transform: `translate(${x - 24 + p.x * along}px, ${top(p)}px) rotate(${-bank * flip}deg)` };
   });
-  const duration = (end.time / 1.6) * 1000;
+  // the shadow falls further below the disc, smaller and fainter, the higher it flies
+  const shade = points.map((p) => ({
+    offset: p.time / end.time,
+    opacity: Math.max(0.12, 0.4 - p.z * 0.07),
+    transform: `translate(${x - 24 + p.x * along + p.z * 8}px, ${top(p) + 14 + p.z * 22}px) scale(${Math.max(0.55, 1 - p.z * 0.11)})`,
+  }));
+  const duration = (end.time / 1.2) * 1000;  // a touch slower than it was, still a bit quicker than life
+  shadow.animate(shade, { duration, fill: "both" }).finished.then(() => shadow.remove(), () => shadow.remove());
   disc.animate(frames, { duration, fill: "both" }).finished.then(() => done(disc), () => done(disc));
   disc.firstElementChild!.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.9)" }, { transform: "scaleX(1)" }], { duration: 170, iterations: Math.ceil(duration / 170) });
 }

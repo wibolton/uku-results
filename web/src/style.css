@@ -621,6 +621,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 /* Hidden extras (eggs.ts). None of them take clicks or move the page. */
 .disc { display: block; width: 100%; height: auto; }
 .thrown { position: fixed; left: 0; top: 0; width: 48px; color: var(--lime); z-index: 40; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(10, 18, 60, .35)); }
+.thrown-shadow { position: fixed; left: 0; top: 0; width: 48px; height: 14px; border-radius: 50%; background: #0a123c; filter: blur(3px); z-index: 39; pointer-events: none; }
 .huck { position: fixed; z-index: 40; pointer-events: none; background: var(--lime); color: var(--navy); font: 700 18px/1 var(--display); padding: 6px 10px; }
 .turnover svg { display: block; width: 72px; }
 .turnover ellipse[fill="none"] { stroke: var(--lime); stroke-opacity: 1; }

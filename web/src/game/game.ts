@@ -204,7 +204,10 @@ export function startGame(box: HTMLElement) {
     /* the furthest away is drawn first */
     const flight = () => {
       if (returning) { disc(returning); return; }
-      if (!now) { disc({ time: 0, x: 0.5, y: 0, z: 1, n: [0, 0, 1] }); return; }
+      if (!now) {  // waiting in the hand, tipped as the slider says
+        const t = (+input("tilt").value * Math.PI) / 180;
+        disc({ time: 0, x: 0.5, y: 0, z: 1, n: [0, -Math.sin(t), Math.cos(t)] }); return;
+      }
       const flown = path.slice(0, shown + 1);
       line(flown.map((p) => [p.x, p.y, 0]), "rgba(0,0,0,.3)", 3);
       line(flown.map((p) => [p.x, p.y, p.z]), "rgba(255,255,255,.75)", 2);
@@ -258,7 +261,7 @@ export function startGame(box: HTMLElement) {
   let lastReturn = 0;
   function ready() {
     clearTimeout(pause);
-    if (!last) return;
+    if (!last) { draw(); return; }  // nothing to tidy away, but the hand or tilt may have changed
     const from = stands(), mark = guards(), to = { x: clamp(from.x, 10, 34), y: clamp(from.y, -11, 11) };
     Object.assign(round, to, { mark: markFor(to) }, last.caught ? { wind: between(0, 9), from: between(-Math.PI, Math.PI) } : {});
     last = null; returning = null; fetch = null; path = []; shown = 0; holder = null; chase = null;
