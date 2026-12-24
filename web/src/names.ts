@@ -45,7 +45,7 @@ export const clubLike = (text) => wordLike("(c.name || ' ' || COALESCE((SELECT n
 
 export function findClubs(text) {
   const w = clubLike(text);
-  // an exact name first: "Hulltimate" is that club before it is Hull University's old student name
+  // an exact name first: "Hulltimate" is that club before it is Hull University's nickname
   return q(`SELECT c.id, c.name, c.club_type, (SELECT COUNT(*) FROM standings s JOIN teams x ON x.id = s.team_id WHERE x.club_id = c.id) n
       FROM clubs c WHERE ${w.sql} AND c.id IN (SELECT club_id FROM teams) ORDER BY LOWER(c.name) = LOWER(?) DESC, n DESC, c.name LIMIT 6`, [...w.params, text])
     .map((r): Row => ({ ...r, type: cap(r.club_type || "club"), why: matchedNames(r.id, r.name, text) }));
