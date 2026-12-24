@@ -47,12 +47,6 @@ export function qhref2(changes) {
   const qs = new URLSearchParams(query).toString();
   return "#/" + parts.map(encodeURIComponent).join("/") + (qs ? "?" + qs : "");
 }
-function qhref(key, value) {
-  const { parts, query } = parseHash();
-  if (value) query[key] = value; else delete query[key];
-  const qs = new URLSearchParams(query).toString();
-  return "#/" + parts.map(encodeURIComponent).join("/") + (qs ? "?" + qs : "");
-}
 
 /* Every season as a bar (height = tournaments recorded, bright part = those with game scores), linking to its season page.
    The archive's main way of moving through time: on the home page and at the top of each season. */
@@ -117,10 +111,23 @@ export const seasonTable = (rows) => `<table><thead><tr><th>Season</th><th class
   ${rows.map((x) => `<tr><td>${L.season(x.season)}</td>${med(x.gold, "medal g")}${med(x.silver, "medal s")}${med(x.bronze, "medal b")}<td class="n num dim">${x.g || "–"}</td><td class="n num">${x.g ? `${x.w}–${x.l}` : "–"}</td><td class="n num">${x.g ? pct(x.w / x.g) : "–"}</td><td class="n num hide-s">${x.g ? gd(x.gd) : "–"}</td></tr>`).join("")}</tbody></table>`;
 /* A win % cell: thin bar, then the figure. The bar goes on phones. */
 export const winCell = (win) => `<td class="n num win-c"><span class="wl"><i style="width:${win * 100}%"></i></span>${pct(win)}</td>`;
+/* Sort keys for the club table: `by` is the column, `dir` its first direction, `then` breaks ties before win % and GD. */
+const RECORD_SORTS: Record<string, { by: string; dir: "ASC" | "DESC"; then?: string }> = {
+  win: { by: "win", dir: "DESC" },
+  name: { by: "c.name COLLATE NOCASE", dir: "ASC" },
+  w: { by: "SUM(r.pf > r.pa)", dir: "DESC" },
+  gd: { by: "SUM(r.pf) - SUM(r.pa)", dir: "DESC" },
+  gpg: { by: "(SUM(r.pf) - SUM(r.pa)) * 1.0 / COUNT(*)", dir: "DESC" },
+  pf: { by: "SUM(r.pf)", dir: "DESC" },
+  g: { by: "COUNT(*)", dir: "DESC" },
+  medals: { by: "gold", dir: "DESC", then: "silver DESC, bronze DESC" },
+  silver: { by: "silver", dir: "DESC", then: "gold DESC, bronze DESC" },
+  bronze: { by: "bronze", dir: "DESC", then: "gold DESC, silver DESC" },
+};
 export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = [], { minGames = 5 } = {}) {
   const f = filterSql(query, extraWhere);
-  const sort = query.sort === "gd" ? "gd" : query.sort === "medals" ? "medals" : "win";
-  const order = { gd: "gd DESC, win DESC", medals: "gold DESC, silver DESC, bronze DESC, win DESC", win: "win DESC, gd DESC" }[sort];
+  const sort = RECORD_SORTS[query.sort] ? query.sort : "win", s = RECORD_SORTS[sort];
+  const dir = query.dir === "asc" ? "ASC" : query.dir === "desc" ? "DESC" : s.dir;
   const rows = q(`SELECT c.id, c.name, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) pf, SUM(r.pa) pa,
         SUM(r.pf) - SUM(r.pa) gd, CAST(SUM(r.pf > r.pa) AS REAL) / COUNT(*) win,
         COALESCE(m.gold, 0) gold, COALESCE(m.silver, 0) silver, COALESCE(m.bronze, 0) bronze
@@ -128,10 +135,14 @@ export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = 
       LEFT JOIN (SELECT tm.club_id, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze
                  FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${f.where} GROUP BY tm.club_id) m ON m.club_id = c.id
       ${f.where}
-      GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${order}`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
+      GROUP BY c.id HAVING g >= ${minGames} ORDER BY ${s.by} ${dir}, ${s.then ? s.then + ", " : ""}win DESC, gd DESC, c.name COLLATE NOCASE`, [...extraParams, ...f.params, ...extraParams, ...f.params]);
   if (!rows.length) return `<p class="note">No clubs with ${minGames} or more recorded games here. Many older events survive only as final standings.</p>`;
-  const th = (text, key, cls = "", title = "") => { const on = sort === (key || "win"); return `<th class="n ${cls}${on ? " sorted" : ""}"${on ? ' aria-sort="descending"' : ""}><a href="${qhref("sort", key)}" title="${title || "Sort by " + text}">${text}</a></th>`; };
-  const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Club</th>${th("Win %", "", "", `Sort by Win %. Only clubs with ${minGames} or more recorded games are listed.`)}<th class="n">W–L</th>${th("GD", "gd", "", "Sort by goal difference")}<th class="n hide-m">GD / game</th><th class="n hide-m">Goals</th><th class="n hide-s">Games</th>${th("1st", "medals", "hide-s", "Sort by first, then second, then third places")}<th class="n hide-s">2nd</th><th class="n hide-s">3rd</th></tr></thead><tbody>
+  // Click a header to sort; click the active one again to flip direction. The # column goes back to the default order.
+  const th = (text, key, cls = "n", title = "") => {
+    const on = sort === key;
+    return `<th class="${cls}${on ? " sorted" : ""}${on && dir === "ASC" ? " asc" : ""}"${on ? ` aria-sort="${dir === "ASC" ? "ascending" : "descending"}"` : ""}><a href="${qhref2({ sort: key, dir: on ? (dir === "ASC" ? "desc" : "asc") : "" })}" title="${title || "Sort by " + text}">${text}</a></th>`;
+  };
+  const table = `<table class="rows"><thead><tr><th class="n rank"><a href="${qhref2({ sort: "", dir: "" })}" title="Back to the default order">#</a></th>${th("Club", "name", "", "Sort by club name")}${th("Win %", "win", "n", `Sort by Win %. Only clubs with ${minGames} or more recorded games are listed.`)}${th("W–L", "w", "n", "Sort by wins")}${th("GD", "gd", "n", "Sort by goal difference")}${th("GD / game", "gpg", "n hide-m", "Sort by goal difference per game")}${th("Goals", "pf", "n hide-m", "Sort by goals scored")}${th("Games", "g", "n hide-s", "Sort by games played")}${th("1st", "medals", "n hide-s", "Sort by first, then second, then third places")}${th("2nd", "silver", "n hide-s", "Sort by second places")}${th("3rd", "bronze", "n hide-s", "Sort by third places")}</tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${L.club(r.id, r.name)}</td>${winCell(r.win)}<td class="n num">${r.w}–${r.l}</td><td class="n num">${gd(r.gd)}</td>
       <td class="n num dim hide-m">${(r.gd > 0 ? "+" : r.gd < 0 ? "\u2212" : "") + Math.abs(r.gd / r.g).toFixed(1)}</td><td class="n num dim hide-m">${r.pf}–${r.pa}</td><td class="n num dim hide-s">${r.g}</td>${med(r.gold, "medal g").replace('class="', 'class="hide-s ')}${med(r.silver, "medal s").replace('class="', 'class="hide-s ')}${med(r.bronze, "medal b").replace('class="', 'class="hide-s ')}</tr>`).join("")}</tbody></table>`;
   return collapse(table, rows.length, 15) + `<p class="note">${minGames}+ games. Games between two teams of the same club are left out. Medals include events with standings only. GD is goals scored minus goals conceded. Draws count as not won in win %.</p>`;
