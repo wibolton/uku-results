@@ -622,8 +622,9 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .disc { display: block; width: 100%; height: auto; }
 .thrown { position: fixed; left: 0; top: 0; width: 48px; color: var(--lime); z-index: 40; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(10, 18, 60, .35)); }
 .huck { position: fixed; z-index: 40; pointer-events: none; background: var(--lime); color: var(--navy); font: 700 18px/1 var(--display); padding: 6px 10px; }
+.turnover svg { display: block; width: 72px; }
 .turnover ellipse[fill="none"] { stroke: var(--lime); stroke-opacity: 1; }
-.turnover { width: 72px; color: var(--navy); margin-top: 8px; animation: turnover 1.6s ease-in both; }
+.turnover { display: inline-flex; align-items: center; gap: 14px; background: none; border: 0; padding: 0; color: var(--navy); margin-top: 8px; cursor: pointer; animation: turnover 1.6s ease-in both; }
 @keyframes turnover {
   0% { transform: translate(-60px, -90px) rotate(-30deg); opacity: 0; }
   40% { transform: translate(0, 0) rotate(8deg); opacity: 1; }
@@ -649,3 +650,22 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   100% { transform: translate(0, 100px) rotate(-8deg); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.turnover span { font: 600 15px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; border-bottom: 3px solid var(--lime); padding-bottom: 3px; }
+.turnover[hidden] { display: none; }
+/* The throwing game (game/game.ts). */
+.discgame:empty { display: none; }
+.discgame { max-width: 760px; margin-top: 16px; scroll-margin-top: 76px; }
+.dg-info { margin: 0 0 8px; font-weight: 600; }
+.dg-field { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 48dvh; border-radius: 4px 4px 0 0; touch-action: none; cursor: crosshair; }
+.dg-result { min-height: 1.5em; margin: 0 0 8px; font: 700 22px/1.2 var(--display); }
+.dg-controls { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 12px; background: #fff; border: 2px solid var(--navy); border-top-width: 4px; border-radius: 0 0 4px 4px; }
+.dg-slider { flex: 1 1 260px; display: grid; grid-template-columns: 36px 1fr; align-items: center; }
+.dg-slider span { font-size: 13px; color: var(--muted); }
+.dg-slider input { width: 100%; height: 32px; margin: 0; accent-color: var(--navy); }
+.dg-slider small { grid-column: 2; display: flex; justify-content: space-between; margin-top: -4px; font-size: 12px; color: var(--muted); }
+.dg-slider i { font-style: normal; }
+@media (max-width: 640px) {
+  .dg-field { aspect-ratio: 4 / 5; max-height: 52dvh; }
+  .dg-info { font-size: 14px; }
+  .dg-result { font-size: 18px; }
+}
