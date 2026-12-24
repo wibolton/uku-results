@@ -1,7 +1,7 @@
-import { L, app, esc, noMatches, one, parseHash, q, sect, wordMatch } from "../core";
+import { L, app, esc, noMatches, parseHash, q, sect, wordMatch } from "../core";
 import { SCOPE, bindTabs, paged, tabbed } from "../shared";
 import { bindFilters, filterBar, filterSql } from "../filters";
-import { allSeries, seriesHref, winnersByYear } from "./series";
+import { allSeries, winnersByYear } from "./series";
 /* Page: fun stats. All-time lists that are more fun than serious, and a chain of wins to the national champions. */
 
 /* A ranked list, a page at a time: rows are [main cell, ...figures]. */
@@ -17,28 +17,6 @@ const and = (f: Filter, cond: string) => `${f.where ? f.where + " AND " : "WHERE
 const onePoint = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, SUM(r.pf = r.pa + 1) w, SUM(r.pa = r.pf + 1) l FROM results r
   JOIN tournaments t ON t.id = r.tournament_id JOIN teams tm ON tm.id = r.team_id
   ${and(f, "MAX(r.pf, r.pa) > 1")} GROUP BY tm.id HAVING w > 0 ORDER BY w DESC, l, tm.name`, f.params);
-
-/* The longest run of seasons in which one club won an event. Seasons with no recorded winner are passed over. */
-function dynasties(f: Filter) {
-  const wanted = new Set(q(`SELECT t.id FROM tournaments t ${f.where}`, f.params).map((t) => t.id));
-  const out: { s: any; club: number; n: number; from: string; to: string }[] = [];
-  for (const s of allSeries().values()) {
-    const seasons = new Map<string, Set<number>>();
-    for (const e of winnersByYear(s).reverse()) {
-      if (!e.champ_club || !wanted.has(e.id)) continue;
-      if (!seasons.has(e.season)) seasons.set(e.season, new Set());
-      seasons.get(e.season)!.add(e.champ_club);
-    }
-    let best = { s, club: 0, n: 0, from: "", to: "" }, run = { ...best };
-    for (const [season, clubs] of seasons) {
-      const club = clubs.size === 1 ? [...clubs][0] : 0;  // two different winners in one season end a run
-      run = club && club === run.club ? { ...run, n: run.n + 1, to: season } : { s, club, n: club ? 1 : 0, from: season, to: season };
-      if (run.n > best.n) best = run;
-    }
-    if (best.n >= 3) out.push(best);
-  }
-  return out.sort((a, b) => b.n - a.n || (a.to < b.to ? 1 : -1));
-}
 
 /* Teams by titles in which they won every one of their recorded games (six or more). */
 const perfectTitles = (f: Filter) => `SELECT ch.team_id, ch.tournament_id, COUNT(*) games FROM champions ch
@@ -138,13 +116,12 @@ function chainHtml(team: any) {
     <p class="note">By this logic, ${esc(team.name)} should be national champions.</p>`;
 }
 
-const clubName = (id: number) => one("SELECT name FROM clubs WHERE id = ?", [id]).name;
 export function fun({ query }) {
   const teams = allTeams();
   let team = teams.find((t) => t.id === +query.team) || null;
   const f = filterSql(query);
   const upsets = seconds(f);
-  const close = onePoint(f), perfect = unbeaten(f), runs = dynasties(f);
+  const close = onePoint(f), perfect = unbeaten(f);
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
   const panels = [
@@ -152,8 +129,6 @@ export function fun({ query }) {
       body: `<div id="f-unbeaten">${orNone(perfect, () => list(["Team", "Titles"], perfect.map((r) => [who(r) + drill("Show titles", "titles", r.id), r.n])))}</div>` },
     { tab: "One-point wins", note: "Games won by a single point.",
       body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l])))}</div>` },
-    { tab: "Dynasties", note: "Most seasons in a row winning the same event. Seasons with no recorded winner are passed over.",
-      body: `<div id="f-runs">${orNone(runs, () => list(["Club and event", "Seasons"], runs.map((r) => [`${L.club(r.club, clubName(r.club))}<span class="t-sub under"><a href="${seriesHref(r.s)}">${esc(r.s.name)}</a>, ${esc(r.from)} to ${esc(r.to)}</span>`, String(r.n)])))}</div>` },
     { tab: "Seconds beat firsts", note: "Wins by a club’s second team over its first, biggest first.",
       body: `<div id="f-seconds">${orNone(upsets, () => paged(upsets, `<table class="rows"><thead><tr><th>Result</th><th class="n">Score</th></tr></thead><tbody>${upsets.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` },
   ];
