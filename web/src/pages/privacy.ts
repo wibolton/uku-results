@@ -4,7 +4,7 @@ import { REPORT_URL, app } from "../core";
 
 export function privacy() {
   const out = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-  app.innerHTML = `<div class="pagehead"><h1>Privacy and terms</h1><p class="sub">The short version of how this hobby site works. Last updated 23 December 2026.</p></div>
+  app.innerHTML = `<div class="pagehead"><h1>Privacy and terms</h1><p class="sub">The short version of how this hobby site works. Last updated 24 December 2026.</p></div>
     <div><div class="about">
       <h2>Privacy</h2>
       <p>There are no accounts, forms, ads or sales here, and the site sets no cookies.</p>
@@ -14,7 +14,7 @@ export function privacy() {
       <h3>Hosting</h3>
       <p>The site is hosted on GitHub Pages. GitHub ${out("https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection", "logs and stores visitors’ IP addresses")} for security.</p>
       <h3>Kept in your browser</h3>
-      <p>Your last filters and the last few clubs, teams and tournaments you opened are saved on your device, so the site can offer them again. To remove them, clear your browser’s site data for wibolton.github.io.</p>
+      <p>Your last filters and the last few clubs, teams and tournaments you opened are saved on your device, so the site can offer them again, as is your best run in the throwing game. To remove them, clear your browser’s site data for wibolton.github.io.</p>
       <h3>Names in the results</h3>
       <p>The results are about events, clubs and teams. They come from published UK Ultimate spreadsheets and results pages, posts to a public mailing list and a few other public sources. The site isn’t meant to list individual players, but team names were typed by hand and a few might include a person’s name.</p>
       <h3>Corrections and removal</h3>
