@@ -128,7 +128,7 @@ export function stats({ query }) {
       body: board(most, (r) => recordBar(withDraws(r), { max: maxG }), [["Wins", (r) => r.w], ["W–L", (r) => `${r.w}–${r.l}`], ["Win %", (r) => pct(r.w / r.g)]]) },
     { tab: "Win rate", note: `${unit}s with 20 or more recorded games.`,
       body: board(winpct, (r) => `<span class="wl"><i style="width:${(r.w / r.g) * 100}%"></i></span>`, [["Win %", (r) => pct(r.w / r.g)], ["W–L", (r) => `${r.w}–${r.l}`], ["Games", (r) => r.g, "hide-s"], ["GD", (r) => gd(r.gd)]]) },
-    { tab: "Dynasties", note: `${unit}s in the most seasons in a row winning the same event. Seasons with no recorded winner are passed over.`,
+    { tab: "Dynasties", note: `Most consecutive seasons won by the same ${unit.toLowerCase()} at one event. Seasons with no recorded winner are skipped rather than breaking a run.`,
       body: dynastyRows.length ? paged(dynastyRows, `<table class="rows board"><thead><tr><th class="n rank">#</th><th>${unit} and event</th><th class="n">Seasons</th></tr></thead><tbody>${dynastyRows.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${who(r)}<span class="t-sub under"><a href="${seriesHref(r.s)}">${esc(r.s.name)}</a>, ${esc(r.from)} to ${esc(r.to)}</span></td><td class="n num">${r.n}</td></tr>`).join("")}</tbody></table>`) : none },
     { tab: "Rivalries", note: `${unit}s who have met most often.${byTeam ? "" : " Open a row for the team pairings."}`,
       body: '<div class="lazy"></div>' },
