@@ -1,11 +1,11 @@
 import { tableToggle } from "./charts";
 import { type Row, L, cap, db, esc, q, wordLike, wordMatch } from "./core";
-/* A club's other names: nicknames ("Jedi" for Leeds University), former names, and, for a few clubs, the name its student side
-   shared with a separate club. They say who a club is and help find it; tables and brackets keep to one name per team. */
+/* A club's other names: nicknames ("Jedi" for Leeds University) and former names. They say who a club is and help find it;
+   tables and brackets keep to one name per team. */
 
 /** Older data files have no name tables: add them empty, and gather each club's and team's searchable names. */
 export function createNames() {
-  db.run("CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT, other_club_id INTEGER)");
+  db.run("CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT)");
   db.run("CREATE TABLE IF NOT EXISTS entry_names (tournament_id INTEGER, team_id INTEGER, name TEXT, club_name TEXT)");
   db.run("CREATE TABLE IF NOT EXISTS sources (tournament_id INTEGER, n INTEGER, label TEXT, url TEXT)");
   db.run("CREATE INDEX IF NOT EXISTS ix_web_entry_names ON entry_names (tournament_id, team_id)");
@@ -15,26 +15,23 @@ export function createNames() {
   db.run("INSERT INTO team_listed SELECT team_id, GROUP_CONCAT(name, ' / ') FROM (SELECT DISTINCT team_id, name FROM entry_names) GROUP BY team_id");
 }
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
-const namesOf = (id) => q("SELECT n.name, n.kind, n.other_club_id other, c.name other_name FROM club_names n LEFT JOIN clubs c ON c.id = n.other_club_id WHERE n.club_id = ? ORDER BY n.rowid", [id]);
-/** "Also known as ...", "Formerly ..." and any split with another club, each its own phrase. `linked` links the other club. */
-function phrases(names, linked = false) {
-  const of = (kind) => names.filter((n) => n.kind === kind), out: string[] = [];
-  const nick = names.filter((n) => n.kind !== "former" && n.kind !== "student"), former = of("former"), student = of("student");
+const namesOf = (id) => q("SELECT name, kind FROM club_names WHERE club_id = ? ORDER BY rowid", [id]);
+/** "Also known as ..." and "Formerly ...", each its own phrase. */
+function phrases(names) {
+  const out: string[] = [];
+  const nick = names.filter((n) => n.kind !== "former"), former = names.filter((n) => n.kind === "former");
   if (nick.length) out.push(`Also known as ${list(nick.map((n) => esc(n.name)))}`);
   if (former.length) out.push(`Formerly ${list(former.map((n) => esc(n.name)))}`);
-  if (student.length) out.push(`Played student events as ${list(student.map((n) => (linked && n.other ? L.club(n.other, n.name) : esc(n.name))))}`);
   return out;
 }
 /** The line under a club's title. */
 export function otherNames(id) {
-  const out = phrases(namesOf(id), true);
-  const unis = q("SELECT DISTINCT c.id, c.name FROM club_names n JOIN clubs c ON c.id = n.club_id WHERE n.kind = 'student' AND n.other_club_id = ? ORDER BY c.name", [id]);
-  if (unis.length) out.push(`Its student results count for ${list(unis.map((u) => L.club(u.id, u.name)))}`);
+  const out = phrases(namesOf(id));
   return out.length ? `<p class="aka">${out.map((x) => `<span>${x}</span>`).join("")}</p>` : "";
 }
 /** The line under a team's title. The names are the club's, so say whose they are. */
 export function clubOtherNames(id, club) {
-  const names = namesOf(id), out = phrases(names, true).map((x) => x.replace(/^Also/, "is also").replace(/^Formerly/, "was formerly").replace(/^Played/, "played"));
+  const names = namesOf(id), out = phrases(names).map((x) => x.replace(/^Also/, "is also").replace(/^Formerly/, "was formerly"));
   return out.length ? `<p class="aka">${out.map((x) => `<span>${esc(club)} ${x}</span>`).join("")}</p>` : "";
 }
 /** Why a club matched `text`: only the names that hold a typed word its own name doesn't. "" when its own name is enough. */
@@ -48,7 +45,7 @@ export const clubLike = (text) => wordLike("(c.name || ' ' || COALESCE((SELECT n
 
 export function findClubs(text) {
   const w = clubLike(text);
-  // an exact name first: "Hulltimate" is that club before it is Hull University's old student name
+  // an exact name first: "Hulltimate" is that club before it is Hull University's nickname
   return q(`SELECT c.id, c.name, c.club_type, (SELECT COUNT(*) FROM standings s JOIN teams x ON x.id = s.team_id WHERE x.club_id = c.id) n
       FROM clubs c WHERE ${w.sql} AND c.id IN (SELECT club_id FROM teams) ORDER BY LOWER(c.name) = LOWER(?) DESC, n DESC, c.name LIMIT 6`, [...w.params, text])
     .map((r): Row => ({ ...r, type: cap(r.club_type || "club"), why: matchedNames(r.id, r.name, text) }));
