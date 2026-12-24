@@ -777,8 +777,10 @@ test("the logo slash throws a disc without leaving the page", async () => {
   assert.equal(await page.locator(".thrown").count(), 0, "pointing at it is not enough");
   await page.locator(".slash").click();
   await page.waitForSelector(".thrown");
+  assert.equal(await page.locator(".thrown-shadow").count(), 1);
   assert.equal(await page.evaluate(() => location.hash), "#/about");
   await page.waitForSelector(".thrown", { state: "detached" });
+  await page.waitForSelector(".thrown-shadow", { state: "detached" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".slash").press("Enter");
   assert.equal(await page.locator(".huck").innerText(), "Huck!");
