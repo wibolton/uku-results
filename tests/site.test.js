@@ -480,7 +480,7 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
   await page.fill("#chain-find", "warwick 1");
   await page.locator(".chain-pick .hits button", { hasText: "Women" }).first().click();
   // a row opens to what its figure counts
-  for (const [name, id] of [["Unbeaten champions", "#f-unbeaten"], ["One-point wins", "#f-close"]]) {
+  for (const [name, id] of [["Unbeaten champions", "#f-unbeaten"], ["One-point wins", "#f-close"], ["Always the bridesmaid", "#f-nearly"]]) {
     await show(name);
     const row = page.locator(`${id} tbody tr`).first();
     assert.ok(await row.locator(".drill ul").isHidden());
@@ -488,6 +488,18 @@ test("fun stats: figures match the data and a chain of wins reaches the champion
     await row.locator(".drill li").first().waitFor();  // filled when first opened
     assert.equal(await row.locator(".drill li").count(), Number(await row.locator("td.num").first().innerText()), id);
   }
+  const bridesmaid = page.getByRole("tab", { name: "Always the bridesmaid" });
+  await show("One-point wins");
+  await bridesmaid.click();
+  assert.equal(await page.locator(".confetti").count(), 0, "opening the list is not enough");
+  await bridesmaid.click();
+  assert.ok(await page.locator(".confetti > div").count() > 50);
+  await page.waitForSelector(".confetti", { state: "detached" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await bridesmaid.click();
+  assert.equal(await page.locator(".confetti").count(), 0, "none with reduced motion");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await show("One-point wins");
   const all = await page.locator("#f-close tbody").innerText();
   assert.ok(await page.locator("#app .filter-fields").isHidden());
   assert.equal(await page.locator('#app [data-k="type"] option[value="Nationals"]').count(), 1, "no event type filter");

@@ -2,6 +2,7 @@ import { L, app, esc, noMatches, parseHash, q, sect, wordMatch } from "../core";
 import { SCOPE, bindTabs, paged, tabbed } from "../shared";
 import { bindFilters, filterBar, filterSql } from "../filters";
 import { allSeries, winnersByYear } from "./series";
+import { confetti } from "../eggs";
 /* Page: fun stats. All-time lists that are more fun than serious, and a chain of wins to the national champions. */
 
 /* A ranked list, a page at a time: rows are [main cell, ...figures]. */
@@ -25,6 +26,10 @@ const perfectTitles = (f: Filter) => `SELECT ch.team_id, ch.tournament_id, COUNT
 const unbeaten = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, COUNT(*) n FROM (${perfectTitles(f)}) u
   JOIN teams tm ON tm.id = u.team_id GROUP BY tm.id ORDER BY n DESC, tm.name`, f.params);
 
+/* Teams by second places, one a tournament. */
+const secondPlaces = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, COUNT(DISTINCT t.id) n FROM standings s
+  JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${and(f, "s.rank = 2")} GROUP BY tm.id ORDER BY n DESC, tm.name`, f.params);
+
 /* What a row's figure is made of, opened under its name. */
 const drill = (label: string, kind: string, team: number) => `<details class="drill" data-kind="${kind}" data-team="${team}"><summary>${label}</summary><ul></ul></details>`;
 const titlesOf = (team: number, f: Filter): string[] => q(`SELECT t.id, t.name, t.season, u.games FROM (${perfectTitles(f)}) u
@@ -34,6 +39,10 @@ const winsOf = (team: number, f: Filter): string[] => q(`SELECT r.pf, r.pa, b.na
   JOIN tournaments t ON t.id = r.tournament_id JOIN teams b ON b.id = r.opp_id
   ${and(f, "r.team_id = ? AND r.pf = r.pa + 1 AND r.pf > 1")} ORDER BY t.season DESC, t.name`, [...f.params, team])
   .map((r) => `<b class="num">${r.pf}–${r.pa}</b> against ${esc(r.b)}<small>${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</small>`);
+
+const secondsOf = (team: number, f: Filter): string[] => q(`SELECT DISTINCT t.id, t.name, t.season FROM standings s JOIN tournaments t ON t.id = s.tournament_id
+  ${and(f, "s.team_id = ? AND s.rank = 2")} ORDER BY t.season DESC, t.name`, [...f.params, team])
+  .map((r) => `${L.t(r.id, r.name, r.season)}<small>${esc(r.season)}</small>`);
 
 /* A team's name without its division word, split from what marks it as a first or second side: "Bristol Mixed 2" is Bristol, 2. */
 function side(name: string) {
@@ -121,12 +130,14 @@ export function fun({ query }) {
   let team = teams.find((t) => t.id === +query.team) || null;
   const f = filterSql(query);
   const upsets = seconds(f);
-  const close = onePoint(f), perfect = unbeaten(f);
+  const close = onePoint(f), perfect = unbeaten(f), nearly = secondPlaces(f);
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
   const panels = [
     { tab: "Unbeaten champions", note: "Titles won without dropping a game, with at least six games played.",
       body: `<div id="f-unbeaten">${orNone(perfect, () => list(["Team", "Titles"], perfect.map((r) => [who(r) + drill("Show titles", "titles", r.id), r.n])))}</div>` },
+    { tab: "Always the bridesmaid", note: "Second places, the most first.",
+      body: `<div id="f-nearly">${orNone(nearly, () => list(["Team", "Silver medals"], nearly.map((r) => [who(r) + drill("Show tournaments", "seconds", r.id), r.n])))}</div>` },
     { tab: "One-point wins", note: "Games won by a single point.",
       body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l])))}</div>` },
     { tab: "Seconds beat firsts", note: "Wins by a club’s second team over its first, biggest first.",
@@ -139,10 +150,15 @@ export function fun({ query }) {
     <div class="fun-lists foldable">${filterBar(query, { only: [...SCOPE, "type", "season"], seasonRange: true })}
     ${tabbed("Fun lists", "fun", panels)}</div>`;
   bindTabs();
+  // A hidden extra: tapping the bridesmaids' tab when it is already open throws them some confetti.
+  app.querySelector<HTMLElement>(".fun-lists .tablist")!.addEventListener("click", (e) => {
+    const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]");
+    if (tab?.textContent!.includes("bridesmaid") && tab.getAttribute("aria-selected") === "true") confetti();
+  }, true);  // before the tabs mark it open
   app.querySelector<HTMLElement>(".fun-lists")!.addEventListener("toggle", (e) => {
     const d = e.target as HTMLDetailsElement, ul = d.querySelector("ul");
     if (!d.classList.contains("drill") || !d.open || !ul || ul.firstChild) return;
-    const items = (d.dataset.kind === "titles" ? titlesOf : winsOf)(+d.dataset.team!, f);
+    const items = ({ titles: titlesOf, games: winsOf, seconds: secondsOf } as Record<string, typeof titlesOf>)[d.dataset.kind!](+d.dataset.team!, f);
     ul.innerHTML = items.map((i) => `<li>${i}</li>`).join("");
   }, true);  // toggle doesn't bubble
   bindFilters();
