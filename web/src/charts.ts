@@ -52,10 +52,10 @@ export const tableToggle = (html, label = "Show table") => `<details class="tbl"
 
 /* The y axis stays put while the plot scrolls sideways beside it: `ax` is drawn in the left gutter, `plot` in the rest.
    `right` and `axR` are the same for a second axis. */
-function axisChart({ ax, plot, W, H, left, label, right = 0, axR = "" }) {
+function axisChart({ ax, plot, W, H, left, label, right = 0, axR = "", role = "img" }) {
   const gutter = (x, w, inner) => `<svg class="chart chart-axis" width="${w}" height="${H}" viewBox="${x} 0 ${w} ${H}" aria-hidden="true">${inner}</svg>`;
   const pw = W - left - right;
-  return `<div class="chart-sticky">${gutter(0, left, ax)}<div class="chart-wrap"><svg class="chart" width="${pw}" height="${H}" viewBox="${left} 0 ${pw} ${H}" role="img" aria-label="${chEsc(label)}">${plot}</svg></div>${right ? gutter(W - right, right, axR) : ""}</div>`;
+  return `<div class="chart-sticky">${gutter(0, left, ax)}<div class="chart-wrap"><svg class="chart" width="${pw}" height="${H}" viewBox="${left} 0 ${pw} ${H}" role="${role}" aria-label="${chEsc(label)}">${plot}</svg></div>${right ? gutter(W - right, right, axR) : ""}</div>`;
 }
 
 /* ---- columns: one value per slot (win %, games per season ...). item = {label, value|null, tip:[...], hi, medals:{g,s,b}} ---- */
@@ -138,10 +138,10 @@ export function winLineChart(items, o: ChartOpts = {}) {
     if (it.events > 0) { const bh = Math.max(2, (it.events / maxE) * barH); g += `<rect x="${bx}" y="${barBase - bh}" width="${bw}" height="${bh}" rx="2" fill="${CC.bar}"/>`; }
     if (i % every === 0) g += `<text x="${cx}" y="${barBase + 15}" text-anchor="middle">${chEsc(it.short || it.label)}</text>`;
     medalRows.forEach(([k], ri) => { const n = it.medals?.[k] || 0; if (n) g += `<circle cx="${cx}" cy="${barBase + labelH + ri * 20 + 8}" r="8" fill="${CC[k === "g" ? "gold" : k === "s" ? "silver" : "bronze"]}" stroke="${CC.paper}" stroke-width="2"/><text x="${cx}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="middle" class="on-medal">${n}</text>`; });
-    g += `<rect x="${left + i * sw}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [it.label])}/>`;
+    g += `<rect x="${left + i * sw}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [it.label])}${it.pick ? ` data-pick="${chEsc(it.pick)}" role="button" aria-pressed="false" aria-label="${chEsc((it.tip || [it.label]).filter(Boolean).join(", "))}"` : ""}/>`;
   });
   medalRows.forEach(([, lab], ri) => { ax += `<text x="${left - 6}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="end">${lab}</text>`; });
-  return axisChart({ ax, plot: g, W, H, left, right, axR, label: o.aria || "Chart" });
+  return axisChart({ ax, plot: g, W, H, left, right, axR, label: o.aria || "Chart", role: items.some((i) => i.pick) ? "group" : "img" });
 }
 
 /* ---- finishing positions over time: one dot per tournament (rank 1 at the top), x = season ----
