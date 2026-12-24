@@ -601,7 +601,7 @@ async function withNames() {
          DELETE FROM club_names; DELETE FROM entry_names;`);
   const [uni] = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'university' GROUP BY c.id ORDER BY COUNT(*) DESC LIMIT 1");
   const [entry, other] = all("SELECT s.tournament_id tid, s.team_id team, t.name FROM standings s JOIN teams t ON t.id = s.team_id JOIN tournaments e ON e.id = s.tournament_id WHERE t.club_id = ? AND t.name LIKE '% 1' AND e.n_games > 0 GROUP BY t.id ORDER BY COUNT(*) DESC LIMIT 2", [uni.id]);
-  const add = (...r) => d.run("INSERT INTO club_names VALUES (?,?,?)", r);
+  const add = (...r) => d.run("INSERT INTO club_names (club_id, name, kind) VALUES (?,?,?)", r);
   add(uni.id, "Zorblax", "nickname"); add(uni.id, "Quibble Owls", "nickname"); add(uni.id, "Old Vexford Poly", "former");
   d.run("INSERT INTO entry_names VALUES (?,?,?,?), (?,?,?,?)", [entry.tid, entry.team, "Zorblax 1", "Zorblax", other.tid, other.team, "Wibblers", null]);
   return { bytes: Buffer.from(d.export()), uni, entry, other };
