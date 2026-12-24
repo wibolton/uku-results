@@ -473,6 +473,29 @@ test("unknown addresses say so and offer a way out", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("the Turnover disc opens a throwing game that judges each throw", async () => {
+  const page = await open(main.url);
+  await go(page, "#/nope");
+  assert.equal(await page.locator("canvas.dg-field").count(), 0, "nothing is loaded until asked");
+  await page.getByRole("button", { name: /Throw it/ }).click();
+  await page.locator("canvas.dg-field").waitFor();
+  assert.match(await page.locator(".dg-info").innerText(), /Receiver \d+ m away/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator("canvas.dg-field").press("ArrowUp");
+  assert.match(await page.locator(".dg-result").innerText(), /^Aim straight, power \d+%/);
+  await page.locator("canvas.dg-field").press("Enter");
+  assert.match(await page.locator(".dg-result").innerText(), /Caught|Blocked|long|short|wide/i);
+  const box = await page.locator("canvas.dg-field").boundingBox();  // pulling back on the pitch throws too
+  await page.locator(".dg-result").evaluate((e) => (e.textContent = ""));
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.9, { steps: 4 });
+  await page.mouse.up();
+  assert.notEqual(await page.locator(".dg-result").innerText(), "");
+  await go(page, "#/about");
+  assert.deepEqual(page.problems, []);
+});
+
 test("pages fit the screen from phone to desktop", async () => {
   const page = await open(main.url);
   const g = await openData("SELECT home_team_id a, away_team_id b FROM games WHERE home_score IS NOT NULL AND away_score IS NOT NULL AND home_team_id != away_team_id LIMIT 1");

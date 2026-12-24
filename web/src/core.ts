@@ -80,7 +80,11 @@ export const recordText = ({ w = 0, d = 0, l = 0 }) => (d ? `${w}–${d}–${l}`
 export const emptyState = (text, links: string[][] = []) => `<div class="empty"><p>${text}</p>${links.length ? `<p class="empty-links">${links.map(([t, h]) => `<a href="${h}">${esc(t)}</a>`).join("")}</p>` : ""}</div>`;
 export const clearHref = () => "#/" + parseHash().parts.map(encodeURIComponent).join("/") + "?clear=1";
 export const noMatches = (what) => emptyState(`No ${what} match these filters.`, [["Clear filters", clearHref()]]);
-export const notFound = (what) => { app.innerHTML = `<div class="pagehead"><h1>Turnover</h1><div class="turnover">${DISC}</div></div>` + emptyState(`${esc(what)} not found. The link may be old or mistyped. Try searching, or start from one of these.`, [["Tournaments", "#/series"], ["Clubs", "#/clubs"], ["Home", "#/"]]); };
+export const notFound = (what) => {
+  app.innerHTML = `<div class="pagehead"><h1>Turnover</h1><button type="button" class="turnover" aria-label="Throw it: play a game">${DISC}<span>Throw it?</span></button></div><div class="discgame"></div>` + emptyState(`${esc(what)} not found. The link may be old or mistyped. Try searching, or start from one of these.`, [["Tournaments", "#/series"], ["Clubs", "#/clubs"], ["Home", "#/"]]);
+  const disc = app.querySelector<HTMLButtonElement>(".turnover")!;
+  disc.addEventListener("click", () => import("./game/game").then(({ startGame }) => { disc.hidden = true; startGame(app.querySelector<HTMLElement>(".discgame")!); }), { once: true });
+};
 
 /* Text search matches from the start of a word, so "men" finds Men / Men's but not Women. */
 const WORD_PREFIX = (t) => [`${t}%`, `% ${t}%`, `%-${t}%`, `%(${t}%`, `%/${t}%`];
