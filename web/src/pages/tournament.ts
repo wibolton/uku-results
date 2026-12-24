@@ -4,7 +4,7 @@ import { tournaments } from "./home";
 import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, winnersRoll } from "./series";
 import { club, team } from "./clubs";
 import { enteredAs } from "../names";
-import { seedChart, seedMove } from "../seeding";
+import { seedChart } from "../seeding";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
 /* The gender / age group shared by more than half the teams; only teams that differ carry their own tag. */
 function sharedTags(teams, gk, ak) {
@@ -299,16 +299,15 @@ export function tournament({ parts }) {
   const hasRecord = standings.some((s) => s.g), entered = enteredAs(id);
   // a handful of seeds is needed before there is anything to compare
   const hasSeeds = standings.filter((s) => s.seed != null).length >= 3;
-  const seedCell = (s) => s.seed == null ? '<span class="dim">–</span>' : `${s.seed} ${seedMove(s)}`;
-  const standRows = (list) => `<table class="rows standings"><thead><tr><th>#</th><th>Team</th>${hasSeeds ? '<th class="n hide-s sd-col">Seed</th>' : ""}${hasRecord ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
-      ${list.map((s) => `<tr><td class="pl"><span class="place${s.rank <= 3 ? " p" + s.rank : ""}">${s.rank}</span></td><td class="main">${teamLink(s.team_id, s.name, s.tg, s.ta)}${entered[s.team_id] || ""}${hasSeeds && s.seed != null ? `<span class="t-sub only-s sd-col">Seeded ${ordinal(s.seed)} ${seedMove(s)}</span>` : ""}</td>${hasSeeds ? `<td class="n num hide-s sd-col">${seedCell(s)}</td>` : ""}${hasRecord ? `<td class="n num">${s.g ? `${s.w || 0}–${s.l || 0}` : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+  const standRows = (list) => `<table class="rows standings"><thead><tr><th>#</th><th>Team</th>${hasRecord ? '<th class="n">W–L</th>' : ""}</tr></thead><tbody>
+      ${list.map((s) => `<tr data-stand="${s.team_id}"><td class="pl"><span class="place${s.rank <= 3 ? " p" + s.rank : ""}">${s.rank}</span></td><td class="main">${teamLink(s.team_id, s.name, s.tg, s.ta)}${entered[s.team_id] || ""}</td>${hasRecord ? `<td class="n num">${s.g ? `${s.w || 0}–${s.l || 0}` : '<span class="dim">–</span>'}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   // Standings-only events have the full width to themselves, so a long table is split into columns.
   const perCol = standings.length > 24 ? Math.ceil(standings.length / 3) : standings.length > 8 ? Math.ceil(standings.length / 2) : standings.length;
   const standBody = games.length ? standRows(standings)
     : `<div class="stand-cols">${Array.from({ length: Math.ceil(standings.length / perCol) }, (_, i) => standRows(standings.slice(i * perCol, (i + 1) * perCol))).join("")}</div>`;
   const standHtml = !standings.length ? "" : !hasSeeds ? `<section class="sec" id="s-standings"><h2>Final standings</h2>${standBody}</section>`
     : `<section class="sec" id="s-standings"><div class="st" data-view="table"><div class="sec-h"><h2>Final standings</h2><div class="seg" role="group" aria-label="Show standings as"><button type="button" class="on" aria-pressed="true" onclick="setStandView(this,'table')">Table</button><button type="button" aria-pressed="false" onclick="setStandView(this,'seeding')">Seeding</button></div></div>
-      <div class="st-table"><button type="button" class="st-more" aria-expanded="false" onclick="toggleSeeds(this)">Show seed movement</button>${standBody}</div><div class="st-seeding">${seedChart(standings, (s) => teamLink(s.team_id, s.name, s.tg, s.ta))}</div></div></section>`;
+      <div class="st-table">${standBody}</div><div class="st-seeding">${seedChart(standings, (s) => teamLink(s.team_id, s.name, s.tg, s.ta))}</div></div></section>`;
   const stages = Object.entries(byStage).map(([stage, gs]) => {
     if (/pool/i.test(stage)) return { o: 2, nav: ["s-pools", "Pools"], html: poolsSection(gs) };
     if (/bracket|knock|playoff|final/i.test(stage)) return { o: 1, nav: ["s-bracket", "Bracket"], html: knockoutSection(stage, gs) };
@@ -340,27 +339,32 @@ function setView(btn: HTMLElement, box: string, view: string) {
 }
 const setKbView = (btn: HTMLElement, view: string) => setView(btn, ".kb", view);
 const setStandView = (btn: HTMLElement, view: string) => setView(btn, ".st", view);
-/* The seed column (a line under the name on phones) is folded away until asked for. */
-function toggleSeeds(btn: HTMLElement) {
-  const on = btn.closest(".st")!.classList.toggle("seeds");
-  btn.setAttribute("aria-expanded", String(on));
-  btn.textContent = on ? "Hide seed movement" : "Show seed movement";
-}
 /* Hovering a team in a bracket traces its games; the rest fade. */
 function clearBracketHl(svg: HTMLElement) { svg.classList.remove("dim"); delete svg.dataset.hl; svg.querySelectorAll<HTMLElement>(".hl").forEach((n) => n.classList.remove("hl")); }
 document.addEventListener("mouseover", (e) => {
   const el = (e.target as HTMLElement).closest?.<HTMLElement>(".bk-svg [data-team]");
   if (!el) return;
-  const svg = el.closest<HTMLElement>(".bk-svg")!, id = el.dataset.team;
+  traceBracket(el.closest<HTMLElement>(".bk-svg")!, el.dataset.team!);
+});
+function traceBracket(svg: HTMLElement, id: string) {
   if (svg.dataset.hl === id) return;
   clearBracketHl(svg);
   svg.dataset.hl = id; svg.classList.add("dim");
   svg.querySelectorAll<HTMLElement>(`[data-team="${id}"]`).forEach((n) => n.classList.add("hl"));
-});
+}
 document.addEventListener("mouseout", (e) => {
   const svg = (e.target as HTMLElement).closest?.<HTMLElement>(".bk-svg");
   if (!svg || svg.contains(e.relatedTarget as Node | null)) return;
   clearBracketHl(svg);
 });
+/* Pointing at (or tabbing to) a team in the standings, table or chart, traces its games in the bracket beside them. */
+const standing = (e: Event) => (e.target as Element).closest?.<HTMLElement>("#s-standings [data-stand], #s-standings [data-seed-team]");
+function traceStanding(id?: string) {
+  document.querySelectorAll<HTMLElement>(".bk-svg").forEach((svg) => {
+    if (id && svg.querySelector(`[data-team="${id}"]`)) traceBracket(svg, id); else clearBracketHl(svg);
+  });
+}
+for (const type of ["mouseover", "focusin"]) document.addEventListener(type, (e) => { const el = standing(e); if (el) traceStanding(el.dataset.stand || el.dataset.seedTeam); });
+for (const type of ["mouseout", "focusout"]) document.addEventListener(type, (e) => { const el = standing(e); if (el && !el.contains((e as MouseEvent).relatedTarget as Node | null)) traceStanding(); });
 /* The toggle is wired with inline onclick, which needs a global. */
-Object.assign(window, { setKbView, setStandView, toggleSeeds });
+Object.assign(window, { setKbView, setStandView });

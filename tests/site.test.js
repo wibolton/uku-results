@@ -849,17 +849,16 @@ test("the Warwick title wakes a bear, and only there", async () => {
   assert.deepEqual(page.problems, []);
 });
 
-test("a seeded event folds seed movement away until asked and draws seed to finish", async () => {
+test("a seeded event draws seed to finish, with movement only in that view", async () => {
   const has = await openData("SELECT COUNT(*) n FROM pragma_table_info('standings') WHERE name = 'seed'");
   if (!has.n) return;  // data file from before seedings
   const { id, n } = await openData("SELECT tournament_id id, COUNT(seed) n FROM standings GROUP BY tournament_id HAVING n >= 8 AND n = COUNT(*) ORDER BY id DESC LIMIT 1");
   const page = await open(main.url + `#/tournament/${id}`);
-  const seedHead = page.locator(".standings th.sd-col").first();
-  assert.ok(!await seedHead.isVisible(), "seed column shown before being asked for");
-  await page.locator(".st-more").click();
-  assert.ok(await seedHead.isVisible());
-  assert.equal(await page.locator(".st-more").getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator(".standings .mv").count(), 0);
   await page.locator(".st .seg button", { hasText: "Seeding" }).click();
   assert.equal(await page.locator(".sd svg g").count(), n);
+  assert.equal(await page.locator(".sd li .mv").count(), n);
+  await page.locator(".sd li a").first().hover();  // a timeout here means the row moves out from under the pointer
+  if (await page.locator(".bk-svg").count()) assert.ok(await page.locator(".bk-svg.dim").count(), "bracket not traced");
   assert.deepEqual(page.problems, []);
 });

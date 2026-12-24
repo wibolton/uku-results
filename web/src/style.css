@@ -680,12 +680,9 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 }
 
 /* ---- seeding ---- */
-.mv { display: inline-block; min-width: 30px; margin-left: 4px; text-align: left; font: 600 13px var(--text); }
+.mv { flex: none; min-width: 30px; margin-left: auto; text-align: right; font: 600 13px var(--text); }
 .mv.up { color: var(--up); } .mv.down { color: var(--down); } .mv.level { color: var(--muted); }
-.t-sub .mv { margin-left: 2px; }
 .st[data-view="table"] .st-seeding, .st[data-view="seeding"] .st-table { display: none; }
-.st:not(.seeds) .sd-col { display: none; }
-.st-more { display: block; margin-left: auto; min-height: var(--ctl); padding: 0; background: none; border: 0; font-size: 14px; font-weight: 500; text-decoration: underline; cursor: pointer; }
 .sd-story { margin: 4px 0 10px; font-size: 14px; }
 .sd-story a { font-weight: 600; }
 .sd { max-width: 440px; }
@@ -704,5 +701,5 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .sd svg .up { color: var(--up); } .sd svg .down { color: var(--down); } .sd svg .level { color: var(--drawn); }
 .sd svg .hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
 .sd g, .sd li { transition: opacity .15s; }
-.sd.dim g:not(.hl), .sd.dim li:not(.hl) { opacity: .2; }
-.sd li.hl { background: var(--paper-2); }
+.sd.dim g:not(.lit), .sd.dim li:not(.lit) { opacity: .2; }
+.sd li.lit { background: var(--paper-2); }
