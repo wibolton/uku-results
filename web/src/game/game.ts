@@ -2,8 +2,8 @@
 import { fly, type Point } from "./flight";
 
 const LOW = 0.2, HIGH = 2.8;  // how high a hand can get to it (m)
-/* The receiver and the defender: how far they reach (m), how fast they run (m/s) and how long they take to react (s).
-   The defender reaches as far but is slower off the mark, so a throw into space beats them. */
+/* The receiver and the defenders: how far they reach (m), how fast they run (m/s) and how long they take to react (s).
+   A defender reaches as far but starts slower off the mark, so a throw into space beats them. The level sets how fast they run and react. */
 type Player = { reach: number; speed: number; react: number };
 const RECEIVER: Player = { reach: 1.2, speed: 6, react: 0.3 };
 const DEFENDER: Player = { reach: 1.2, speed: 5.4, react: 0.65 };
@@ -13,7 +13,8 @@ const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 /* The field's axes: x downfield, y to the thrower's left, z up. */
 type Spot = { x: number; y: number };
-type Round = Spot & { mark: Spot; wind: number; from: number };  // where the receiver and their defender stand; wind speed and the way the air moves (radians, 0 = downfield, positive = to the left)
+// where the receiver and the defenders stand, how fast the defenders run and react, and the wind: its speed and the way the air moves (radians, 0 = downfield, positive = to the left)
+type Round = Spot & { marks: Spot[]; speed: number; react: number; wind: number; from: number };
 export type Aim = { aim: number; power: number; tilt: number; forehand: boolean };
 
 /* A throw in the field's axes: the flight is worked out along the aim, then turned to face it. */
@@ -46,14 +47,28 @@ export function returnThrow(from: Spot, round: { wind: number; from: number }, t
   return best;
 }
 
-/* The defender stands well off, to the side or on the thrower's side: the space is beyond the receiver. */
-function markFor({ x, y }: Spot): Spot {
-  const way = Math.PI + between(-1.9, 1.9), off = between(5.5, 7);
-  return { x: x + off * Math.cos(way), y: y + off * Math.sin(way) };
+/* It gets harder with every catch in a row, until it is all but impossible: the defenders start nearer, run faster (in the end up to
+   a fifth faster than the receiver) and react sooner, and the wind gets up. A second one joins at 6 catches and a third at 22: each time they all
+   start 7 m off again and close in to 4 m, the nearest they ever start. */
+export function level(streak: number) {
+  const n = streak;
+  const off = n < 6 ? 8 - n * 0.5 : n < 22 ? Math.max(4, 7 - (n - 6) * 0.2) : Math.max(4, 7 - (n - 22) * 0.25);  // the nearest one starts (m)
+  return {
+    defenders: n >= 22 ? 3 : n >= 6 ? 2 : 1, off, speed: Math.min(RECEIVER.speed * 1.2, 4.8 + n * 0.07),  // never more than a fifth quicker than the receiver
+    react: clamp(0.65 - (n - 22) * 0.025, 0.3, 0.65), gust: n ? Math.min(14, 3 + n * 0.25) : 0,  // still air to start with
+  };
 }
+/* Defenders stand to the side or on the thrower's side, each in their own part of that arc: the space is beyond the receiver. */
+function marksFor({ x, y }: Spot, { defenders, off }: ReturnType<typeof level>): Spot[] {
+  return Array.from({ length: defenders }, (_, i) => {
+    const way = Math.PI - 1.9 + (3.8 * (i + Math.random())) / defenders, far = between(off, off + 0.8);
+    return { x: x + far * Math.cos(way), y: y + far * Math.sin(way) };
+  });
+}
+const windFor = (gust: number) => ({ wind: between(gust * 0.4, gust), from: between(-Math.PI, Math.PI) });
 const newRound = (): Round => {
-  const at = { x: between(14, 32), y: between(-8, 8) };
-  return { ...at, mark: markFor(at), wind: between(0, 9), from: between(-Math.PI, Math.PI) };
+  const at = { x: between(20, 38), y: between(-8, 8) }, now = level(0);
+  return { ...at, marks: marksFor(at, now), speed: now.speed, react: now.react, ...windFor(now.gust) };
 };
 
 export function runner(from: Spot, to: Spot, time: number, { speed, react }: Player): Spot {
@@ -71,9 +86,11 @@ function meet(path: Point[], from: Spot, { reach, speed, react }: Player): { at:
 }
 
 /* Who gets there first, or how it missed (measured from where the receiver stood). */
-export function judge(path: Point[], round: Spot & { mark: Spot }): { to: Spot; mark: Spot } & ({ caught: number } | { blocked: number; miss: string } | { miss: string }) {
-  const us = meet(path, round, RECEIVER), them = meet(path, round.mark, DEFENDER), run = { to: us.to, mark: them.to };
-  if (them.at >= 0 && (us.at < 0 || them.at <= us.at)) return { ...run, blocked: them.at, miss: "Blocked! Throw it into space, away from the red defender." };
+export function judge(path: Point[], round: Spot & { marks: Spot[]; speed: number; react: number }): { to: Spot; marks: Spot[] } & ({ caught: number } | { blocked: number; by: number; miss: string } | { miss: string }) {
+  const us = meet(path, round, RECEIVER), them = round.marks.map((mark) => meet(path, mark, { ...DEFENDER, speed: round.speed, react: round.react }));
+  const run = { to: us.to, marks: them.map((t) => t.to) };
+  const by = them.reduce((first, t, i) => (t.at >= 0 && (first < 0 || t.at < them[first].at) ? i : first), -1);
+  if (by >= 0 && (us.at < 0 || them[by].at <= us.at)) return { ...run, blocked: them[by].at, by, miss: `Blocked! Throw it into space, away from the red defender${them.length > 1 ? "s" : ""}.` };
   if (us.at >= 0) return { ...run, caught: us.at };
   const end = path[path.length - 1], long = end.x - round.x, left = end.y - round.y;
   const [off, way] = Math.abs(long) >= Math.abs(left) ? [long, long > 0 ? "long" : "short"] : [left, left > 0 ? "wide left" : "wide right"];
@@ -89,10 +106,15 @@ const windWords = ({ wind, from }: Round) => {
 /* The ways the disc comes back: tilt (degrees, right edge down) and whether it is a forehand. */
 const RETURNS: [number, boolean][] = [[-18, false], [18, false], [0, false], [-18, true], [18, true]];
 
+/* The best run of catches, kept in this browser (where it allows that). */
+const BEST = "turnover-best";
+const stored = () => { try { return Math.max(0, Math.floor(Number(localStorage.getItem(BEST)) || 0)); } catch { return 0; } };
+
 export function startGame(box: HTMLElement) {
   const slider = (id: string, label: string, min: number, max: number, value: number, ends: [string, string]) =>
     `<label class="dg-slider" for="dg-${id}"><span>${label}</span><input type="range" id="dg-${id}" min="${min}" max="${max}" step="1" value="${value}"><small aria-hidden="true"><i>${ends[0]}</i><i>${ends[1]}</i></small></label>`;
-  box.innerHTML = `<p class="dg-info" id="dg-info" aria-live="polite"></p>
+  box.innerHTML = `<p class="note dg-how">It gets harder with every catch in a row, and a miss sends you back to the start. The dashed line shows the throw with no wind, so allow for the wind yourself.</p>
+    <p class="dg-info" id="dg-info" aria-live="polite"></p>
     <p class="dg-result" role="status">Pull back and let go. Throw into space: the red defender is after it too.</p>
     <canvas class="dg-field" tabindex="0" role="application" aria-label="The pitch, seen from behind the thrower. Pull back down it, like a catapult, and let go to throw. Or use the left and right arrows to aim, up and down for power, and Enter to throw." ></canvas>
     <div class="dg-controls">
@@ -104,9 +126,9 @@ export function startGame(box: HTMLElement) {
   const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d")!;
   const result = box.querySelector<HTMLElement>(".dg-result")!, info = box.querySelector<HTMLElement>("#dg-info")!;
   const input = (id: string) => box.querySelector<HTMLInputElement>(`#dg-${id}`)!;
-  let round = newRound(), streak = 0, forehand = false, flying = false;
-  let chase: { to: Spot; mark: Spot } | null = null;  // where they are running to, once the disc is away
-  let path: Point[] = [], shown = 0, holder: "receiver" | "defender" | null = null, drag: { x0: number; y0: number; x: number; y: number } | null = null;
+  let round = newRound(), streak = 0, best = stored(), forehand = false, flying = false;
+  let chase: { to: Spot; marks: Spot[] } | null = null;  // where they are running to, once the disc is away
+  let path: Point[] = [], shown = 0, holder: "receiver" | number | null = null, drag: { x0: number; y0: number; x: number; y: number } | null = null;
   let aim = 0, power = 16, aiming = false;  // aiming: the trace of the throw being set up is shown
 
   /* ---------- drawing ---------- */
@@ -128,23 +150,24 @@ export function startGame(box: HTMLElement) {
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
   };
   /* Over the last moment before getting a hand to it, they dive the rest of the way, so the disc ends up within an arm's length. */
-  const lunge = (at: Spot, who: "receiver" | "defender"): Spot => {
+  const lunge = (at: Spot, who: "receiver" | number): Spot => {
     if (holder !== who) return at;
     const end = path[path.length - 1], far = Math.hypot(end.x - at.x, end.y - at.y);
     const part = far > 0.5 ? ((far - 0.5) / far) * clamp(1 - (end.time - time()) / 0.4, 0, 1) : 0;
     return { x: at.x + (end.x - at.x) * part, y: at.y + (end.y - at.y) * part };
   };
+  const defender = (): Player => ({ ...DEFENDER, speed: round.speed, react: round.react });
   const stands = (): Spot => fetch ?? (chase ? lunge(runner(round, chase.to, time(), RECEIVER), "receiver") : jog ? jogged(jog.from, round) : round);
-  const guards = (): Spot => (chase ? lunge(runner(round.mark, chase.mark, time(), DEFENDER), "defender") : jog ? jogged(jog.mark, round.mark) : round.mark);
+  const guards = (): Spot[] => round.marks.map((mark, i) => (chase ? lunge(runner(mark, chase.marks[i], time(), defender()), i) : jog ? jogged(jog.marks[i], mark) : mark));
   function shadow(x: number, y: number, r: number) {
     const [sx, sy, k] = view(x, y, 0);
     g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(sx, sy, Math.max(4, r * k), Math.max(2, r * k * 0.35), 0, 0, 7); g.fill();
   }
-  function player(who: "receiver" | "defender") {
-    const ours = who === "receiver", { x, y } = ours ? stands() : guards(), { reach, react } = ours ? RECEIVER : DEFENDER;
-    const colour = ours ? "#14205c" : "#d6322e", to = chase && (ours ? chase.to : chase.mark);
+  function player(who: "receiver" | number, at: Spot, leaving = false) {
+    const ours = who === "receiver", { x, y } = at, { reach, react } = ours ? RECEIVER : defender();
+    const colour = ours ? "#14205c" : "#d6322e", to = !chase || leaving ? null : who === "receiver" ? chase.to : chase.marks[who];
     shadow(x, y, 0.55);
-    line(ring(x, y, 0, reach), ours ? "#c8f031" : "#ff8a80", 2, [6, 5]);
+    if (!leaving) line(ring(x, y, 0, reach), ours ? "#c8f031" : "#ff8a80", 2, [6, 5]);
     const running = to && time() > react && Math.hypot(to.x - x, to.y - y) > 0.05;
     const fetching = !!returning && returning.z < 0.1;
     const stride = !!jog || (flying && running) || (ours && fetching) ? 0.45 * Math.sin(performance.now() / 70) : 0.3;
@@ -173,14 +196,46 @@ export function startGame(box: HTMLElement) {
   }
   function windArrow() {
     if (round.wind < 0.5) return;
-    const len = 14 + round.wind * 4, dx = -Math.sin(round.from) * len, dy = -Math.cos(round.from) * len, x = 48, y = 46;
+    const len = 14 + round.wind * 4, dx = -Math.sin(round.from) * len, dy = -Math.cos(round.from) * len, x = W / 2, y = 40;  // top centre, clear of the flag, with the speed beside it
     g.strokeStyle = g.fillStyle = "#14205c"; g.lineWidth = 4;
     g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2); g.lineTo(x + dx / 2, y + dy / 2); g.stroke();
     const t = Math.atan2(dy, dx);
     g.beginPath(); g.moveTo(x + dx / 2 + 8 * Math.cos(t), y + dy / 2 + 8 * Math.sin(t));
     for (const side of [2.5, -2.5]) g.lineTo(x + dx / 2 + 8 * Math.cos(t + side), y + dy / 2 + 8 * Math.sin(t + side));
     g.fill();
-    g.font = "600 13px sans-serif"; g.textAlign = "center"; g.fillText(`${round.wind.toFixed(0)} m/s`, x, 84);
+    g.font = "600 13px sans-serif"; g.textAlign = "center"; g.fillText(`${round.wind.toFixed(0)} m/s`, x + 62, y + 5);
+  }
+  /* Which way the wind blows and how hard: a flag by the left edge of the pitch and pale lines drifting across it. */
+  const SIDE = 19;  // the flag stands just off the pitch, beyond the left touchline (m from the middle)
+  const flagAt = () => Math.max(12, (view(0, 0, 0)[2] * CAM.back * (SIDE + 3.2)) / Math.max(1, W / 2 - 8) - CAM.back);  // as near as keeps the cloth in shot
+  function flag() {
+    const at = flagAt(), y = SIDE, c = Math.cos(round.from), s = Math.sin(round.from);
+    const lift = clamp(round.wind / 7, 0.12, 1), flat = Math.sqrt(1 - (lift < 1 ? (1 - lift) ** 2 : 0));  // hangs when light, stands out when strong
+    const wave = still() ? 0 : performance.now() / 1000;
+    const pole = () => line([[at, y, 0], [at, y, 5]], "#e9eef5", 3);
+    shadow(at, y, 0.3);
+    if (c < 0) pole();  // blowing towards the thrower, the cloth is in front of the pole; blowing away, behind it
+    const edge = (top: number) => Array.from({ length: 7 }, (_, i): [number, number, number] => {
+      const f = i / 6, along = f * 3.2 * flat, ripple = Math.sin(wave * (3 + round.wind) - f * 6) * 0.16 * f * lift;
+      const x = at + c * along - s * ripple;
+      // Only the wind across the pitch moves it left or right on screen: left alone, perspective would draw a flag blowing
+      // away from the thrower towards the middle, whichever way it leant.
+      return [x, (y + s * along + c * ripple) * (view(at, 0, 0)[2] / view(x, 0, 0)[2]), top - f * 3.2 * (1 - lift) * 0.8];
+    });
+    g.beginPath();
+    [...edge(5), ...edge(3.6).reverse()].forEach(([a, b, z], i) => { const [sx, sy] = view(a, b, z); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
+    g.closePath(); g.fillStyle = "#ff9f1c"; g.fill(); g.strokeStyle = "#14205c"; g.lineWidth = 1; g.stroke();
+    if (c >= 0) pole();
+  }
+  function windLines() {
+    if (round.wind < 0.5) return;
+    const c = Math.cos(round.from), s = Math.sin(round.from), gone = still() ? 0 : (performance.now() / 1000) * round.wind;
+    const wrap = (v: number, lo: number, size: number) => lo + ((((v - lo) % size) + size) % size);
+    const count = Math.round(5 + round.wind * 2), long = 0.4 + round.wind * 0.3;
+    for (let i = 0; i < count; i++) {
+      const x = wrap((i * 17.3) % 40 + c * gone, 0, 40), y = wrap((i * 11.7) % 32 + s * gone, -16, 32), z = 1.5 + (i % 4) * 0.8;
+      line([[x, y, z], [x + c * long, y + s * long, z]], `rgba(255,255,255,${(0.15 + round.wind * 0.04).toFixed(2)})`, 2);
+    }
   }
   function sunnySky() {
     const blue = g.createLinearGradient(0, 0, 0, H * sky);
@@ -214,7 +269,10 @@ export function startGame(box: HTMLElement) {
       line([[now.x, now.y, 0], [now.x, now.y, now.z]], "rgba(255,255,255,.8)", 1.5, [3, 3]);  // how high it is
       disc(now);
     };
-    ([[stands().x, () => player("receiver")], [guards().x, () => player("defender")], [now?.x ?? 0.5, flight]] as [number, () => void][])
+    windLines();
+    const ours = stands(), red = guards(), off = jog ? jog.leaving.map((l) => jogged(l.from, l.to)) : [];
+    ([[flagAt(), flag], [ours.x, () => player("receiver", ours)], ...red.map((at, i) => [at.x, () => player(i, at)]),
+      ...off.map((at) => [at.x, () => player(-1, at, true)]), [now?.x ?? 0.5, flight]] as [number, () => void][])
       .sort((a, b) => b[0] - a[0]).forEach(([, paint]) => paint());
     const at = stands(), [tx, ty] = view(at.x, at.y, 2.3);
     g.font = "700 14px sans-serif"; g.textAlign = "center"; g.fillStyle = "#14205c"; g.fillText(`${Math.round(Math.hypot(at.x, at.y))} m`, tx, ty);
@@ -227,9 +285,9 @@ export function startGame(box: HTMLElement) {
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke(); g.lineCap = "butt";
     g.beginPath(); g.arc(x + dx, y + dy, 7, 0, 7); g.fillStyle = "#14205c"; g.fill();
   }
-  /* Where the disc would go, all the way to the grass. */
+  /* Where the disc would go in still air, all the way to the grass: allowing for the wind is up to the thrower. */
   function trace() {
-    const way = throwIt({ aim, power, tilt: +input("tilt").value, forehand }, round);
+    const way = throwIt({ aim, power, tilt: +input("tilt").value, forehand }, { ...round, wind: 0 });
     const part = way.map((p): [number, number, number] => [p.x, p.y, p.z]);
     line(part.map(([x, y]): [number, number, number] => [x, y, 0]), "rgba(0,0,0,.3)", 3);  // the same path on the grass
     const [ex, ey, ez] = part[part.length - 1];
@@ -247,25 +305,30 @@ export function startGame(box: HTMLElement) {
     draw();
   }
   new ResizeObserver(() => { if (canvas.isConnected) size(); }).observe(canvas);
-  const describe = () => { info.textContent = `${windWords(round)}. Receiver ${Math.round(Math.hypot(round.x, round.y))} m away${Math.abs(round.y) < 1.5 ? ", straight ahead" : `, to the ${round.y > 0 ? "left" : "right"}`}.${streak ? ` Catches in a row: ${streak}.` : ""}`; };
+  const describe = () => { info.textContent = `${windWords(round)}. Receiver ${Math.round(Math.hypot(round.x, round.y))} m away${Math.abs(round.y) < 1.5 ? ", straight ahead" : `, to the ${round.y > 0 ? "left" : "right"}`}.${streak ? ` Catches in a row: ${streak}.` : ""}${best > streak ? ` Best: ${best}.` : ""}`; };
 
   /* ---------- throwing ---------- */
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   /* After a throw there is a short pause to see how it finished (cut short by starting the next one). Then the receiver throws it back (fetching it first unless they caught it), the lines clear, the receiver
-     sets off from where they are (kept in front of the thrower), the defender drops off again, and after a catch the wind changes. */
-  let last: { caught: boolean } | null = null, pause = 0;
+     sets off from where they are (kept in front of the thrower) and the defenders drop off again, as near as the level says. The wind changes after a catch, and after a miss
+     that ends a run; otherwise it stays, so a throw can be tried again. Extra defenders jog on from the side, or off it. */
+  let last: { newWind: boolean } | null = null, pause = 0;
   let returning: Point | null = null;  // the disc on the grass, or on its way back to the thrower
   let fetch: Spot | null = null;  // where the receiver is, once they set off to pick it up
-  let jog: { from: Spot; mark: Spot; start: number } | null = null;  // on the run back into position
+  let jog: { from: Spot; marks: Spot[]; leaving: { from: Spot; to: Spot }[]; start: number } | null = null;  // on the run back into position
   const JOG = 900;  // ms
   let lastReturn = 0;
   function ready() {
     clearTimeout(pause);
     if (!last) { draw(); return; }  // nothing to tidy away, but the hand or tilt may have changed
-    const from = stands(), mark = guards(), to = { x: clamp(from.x, 10, 34), y: clamp(from.y, -11, 11) };
-    Object.assign(round, to, { mark: markFor(to) }, last.caught ? { wind: between(0, 9), from: between(-Math.PI, Math.PI) } : {});
+    const from = stands(), marks = guards(), to = { x: clamp(from.x, 15, 40), y: clamp(from.y, -11, 11) }, now = level(streak);
+    const side = (at: Spot): Spot => ({ x: at.x, y: at.y < 0 ? -22 : 22 }), fresh = marksFor(to, now);
+    Object.assign(round, to, { marks: fresh, speed: now.speed, react: now.react }, last.newWind ? windFor(now.gust) : {});
     last = null; returning = null; fetch = null; path = []; shown = 0; holder = null; chase = null;
-    if (!still()) { jog = { from, mark, start: performance.now() }; requestAnimationFrame(jogOn); }
+    if (!still()) {
+      jog = { from, marks: fresh.map((at, i) => marks[i] ?? side(at)), leaving: marks.slice(fresh.length).map((at) => ({ from: at, to: side(at) })), start: performance.now() };
+      requestAnimationFrame(jogOn);
+    }
     describe(); draw();
   }
   function jogOn() {
@@ -273,12 +336,12 @@ export function startGame(box: HTMLElement) {
     if (performance.now() - jog.start >= JOG) jog = null; else requestAnimationFrame(jogOn);
     draw();
   }
-  /* The defender returns a block. Otherwise the receiver does, running to pick the disc up first if it was dropped. */
+  /* The defender who blocked it returns it. Otherwise the receiver does, running to pick the disc up first if it was dropped. */
   function throwBack() {
     if (!last || still()) { ready(); return; }
-    const thrown = path, down = path[path.length - 1], from = stands(), blocker = holder === "defender" ? guards() : null;
-    const to = holder ? from : { x: down.x, y: down.y };
-    const run = holder ? 0 : Math.min(2000, (Math.hypot(to.x - from.x, to.y - from.y) / RECEIVER.speed) * 1000 + 250);
+    const thrown = path, down = path[path.length - 1], from = stands(), blocker = typeof holder === "number" ? guards()[holder] : null;
+    const to = holder !== null ? from : { x: down.x, y: down.y };
+    const run = holder !== null ? 0 : Math.min(2000, (Math.hypot(to.x - from.x, to.y - from.y) / RECEIVER.speed) * 1000 + 250);
     lastReturn = (lastReturn + 1 + Math.floor(between(0, RETURNS.length - 1))) % RETURNS.length;  // never the same kind twice running
     const home = returnThrow(blocker ?? to, round, ...RETURNS[lastReturn]), flightMs = (home[home.length - 1].time / 1.6) * 1000;  // played a bit faster than life
     const start = performance.now();
@@ -304,9 +367,11 @@ export function startGame(box: HTMLElement) {
   }
   function land(outcome: ReturnType<typeof judge>) {
     const hit = "caught" in outcome;
+    const newWind = hit || streak > 0;
     streak = hit ? streak + 1 : 0;
+    if (streak > best) { best = streak; try { localStorage.setItem(BEST, String(best)); } catch { /* not kept */ } }
     result.textContent = "miss" in outcome ? outcome.miss : streak > 1 ? `Caught! That’s ${streak} in a row.` : "Caught!";
-    flying = false; last = { caught: hit }; draw();
+    flying = false; last = { newWind }; draw();
     pause = window.setTimeout(() => { if (canvas.isConnected) throwBack(); }, 1100);
   }
   function go() {
@@ -316,8 +381,8 @@ export function startGame(box: HTMLElement) {
     flying = true; aiming = false; drag = null; result.textContent = "";
     path = throwIt({ aim, power, tilt: +input("tilt").value, forehand }, round);
     const outcome = judge(path, round);
-    chase = { to: outcome.to, mark: outcome.mark };
-    holder = "caught" in outcome ? "receiver" : "blocked" in outcome ? "defender" : null;
+    chase = { to: outcome.to, marks: outcome.marks };
+    holder = "caught" in outcome ? "receiver" : "blocked" in outcome ? outcome.by : null;
     const end = "caught" in outcome ? outcome.caught : "blocked" in outcome ? outcome.blocked : null;
     if (end !== null) path = path.slice(0, end + 1);
     if (still()) { shown = path.length - 1; land(outcome); return; }
@@ -362,6 +427,13 @@ export function startGame(box: HTMLElement) {
     adjusted();
   });
 
+  /* The wind keeps blowing between throws. */
+  function breeze() {
+    if (!canvas.isConnected) return;
+    if (!flying && !jog && !returning) draw();
+    requestAnimationFrame(breeze);
+  }
   describe(); size();
+  if (!still()) requestAnimationFrame(breeze);
   box.scrollIntoView({ block: "start" });
 }

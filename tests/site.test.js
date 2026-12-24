@@ -526,10 +526,12 @@ test("unknown addresses say so and offer a way out", async () => {
 test("the Turnover disc opens a throwing game that judges each throw", async () => {
   const page = await open(main.url);
   await go(page, "#/nope");
+  await page.evaluate(() => localStorage.setItem("turnover-best", "7"));
   assert.equal(await page.locator("canvas.dg-field").count(), 0, "nothing is loaded until asked");
   await page.getByRole("button", { name: /Throw it/ }).click();
   await page.locator("canvas.dg-field").waitFor();
-  assert.match(await page.locator(".dg-info").innerText(), /Receiver \d+ m away/);
+  assert.match(await page.locator(".dg-info").innerText(), /Receiver \d+ m away.*Best: 7\./s);
+  assert.match(await page.locator(".dg-how").innerText(), /harder/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("canvas.dg-field").press("ArrowUp");
   assert.match(await page.locator(".dg-result").innerText(), /^Aim straight, power \d+%/);

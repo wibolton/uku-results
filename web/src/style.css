@@ -661,6 +661,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 /* The throwing game (game/game.ts). */
 .discgame:empty { display: none; }
 .discgame { max-width: 760px; margin-top: 16px; scroll-margin-top: 76px; }
+.dg-how { max-width: none; margin: 0 0 12px; }
 .dg-info { margin: 0 0 8px; font-weight: 600; }
 .dg-field { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 48dvh; border-radius: 4px 4px 0 0; touch-action: none; cursor: crosshair; }
 .dg-result { min-height: 1.5em; margin: 0 0 8px; font: 700 22px/1.2 var(--display); }
