@@ -804,3 +804,21 @@ test("the Warwick title wakes a bear, and only there", async () => {
   assert.equal(await page.locator("#app h1 button").count(), 0);
   assert.deepEqual(page.problems, []);
 });
+
+test("club medals leave out lower divisions", async () => {
+  // a club whose only first places are in lower divisions has no title
+  const lower = "IFNULL(t.tier, '') NOT IN ('', 'Div 1', 'Tier 1')";
+  const club = await openData(`SELECT tm.club_id id FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id
+    WHERE s.rank = 1 GROUP BY tm.club_id HAVING SUM(NOT (${lower})) = 0 LIMIT 1`);
+  const site = await serve(SITE_DIR);
+  try {
+    const page = await open(site.url);
+    await go(page, `#/club/${club.id}`);
+    const first = page.locator("#app .honours .hon-row > div").first();
+    assert.ok(!(await first.count()) || (await first.locator("b").innerText()) === "0", "no first places shown");
+    assert.deepEqual(page.problems, []);
+    await page.close();
+  } finally {
+    site.server.close();
+  }
+});

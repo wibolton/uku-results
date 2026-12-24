@@ -1,6 +1,6 @@
 import { L, app, cap, divClass, esc, fmt, gd, label, noMatches, nonSenior, pct, q, recordBar, sect } from "../core";
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSql } from "../filters";
-import { bindTabs, duelRow, h2hLink, initPager, pairList, paged, tabbed, withDraws } from "../shared";
+import { TOP_TIER, bindTabs, duelRow, h2hLink, initPager, pairList, paged, tabbed, withDraws } from "../shared";
 import { tournaments } from "./home";
 import { clubs, team } from "./clubs";
 /* Page: stats. */
@@ -16,10 +16,10 @@ export function stats({ query }) {
   // Team rows: name links to the team page, with its gender and age tags.
   const who = (r) => (byTeam ? L.teamPage(r.id, r.name, r.tg, r.ta) : L.club(r.id, r.name));
   const titles = byTeam
-    ? q(`SELECT tm.id, tm.name, tm.gender tg, tm.age_category ta, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze, SUM(s.rank <= 3) podium, COUNT(*) apps
+    ? q(`SELECT tm.id, tm.name, tm.gender tg, tm.age_category ta, SUM(s.rank = 1 AND ${TOP_TIER}) gold, SUM(s.rank = 2 AND ${TOP_TIER}) silver, SUM(s.rank = 3 AND ${TOP_TIER}) bronze, SUM(s.rank <= 3 AND ${TOP_TIER}) podium, COUNT(*) apps
         FROM standings s ${joinT("s")} JOIN teams tm ON tm.id = s.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY tm.id HAVING podium > 0 ORDER BY gold DESC, podium DESC, apps DESC`, ct.p)
-    : q(`SELECT c.id, c.name, SUM(s.rank = 1) gold, SUM(s.rank = 2) silver, SUM(s.rank = 3) bronze, SUM(s.rank <= 3) podium, COUNT(*) apps
+    : q(`SELECT c.id, c.name, SUM(s.rank = 1 AND ${TOP_TIER}) gold, SUM(s.rank = 2 AND ${TOP_TIER}) silver, SUM(s.rank = 3 AND ${TOP_TIER}) bronze, SUM(s.rank <= 3 AND ${TOP_TIER}) podium, COUNT(*) apps
         FROM standings s ${joinT("s")} JOIN teams tm ON tm.id = s.team_id JOIN clubs c ON c.id = tm.club_id ${ct.w}
         GROUP BY c.id HAVING podium > 0 ORDER BY gold DESC, podium DESC, apps DESC`, ct.p);
   const winpct = byTeam

@@ -1,7 +1,7 @@
 import { tableToggle } from "../charts";
 import { ENTRIES, L, app, cap, esc, fmt, gd, head, jumpNav, metaList, noMatches, notFound, one, plural, q, sect } from "../core";
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSelect, filterSql } from "../filters";
-import { SCOPE, activeYears, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
+import { TOP_TIER, SCOPE, activeYears, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
 import { clubLike, clubOtherNames, matchedNames, otherNames, sheetNames } from "../names";
 import { wakeBear } from "../eggs";
 import { tournaments } from "./home";
@@ -20,7 +20,7 @@ export function clubs({ query }) {
   const dir = query.dir === (sort === "name" ? "desc" : "asc") ? (sort === "name" ? "DESC" : "ASC") : (sort === "name" ? "ASC" : "DESC");
   const rows = q(`SELECT c.id, c.name, c.club_type, COUNT(r.team_id) games, SUM(r.pf > r.pa) wins, SUM(r.pf) - SUM(r.pa) gd,
         CASE WHEN COUNT(r.team_id) > 0 THEN CAST(SUM(r.pf > r.pa) AS REAL) / COUNT(r.team_id) END win,
-        COALESCE((SELECT SUM(s.rank = 1) FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE tm.club_id = c.id ${cond}), 0) gold,
+        COALESCE((SELECT SUM(s.rank = 1 AND ${TOP_TIER}) FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE tm.club_id = c.id ${cond}), 0) gold,
         (SELECT COUNT(DISTINCT e.tournament_id) FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id WHERE tm.club_id = c.id ${cond}) tourneys
       FROM clubs c LEFT JOIN club_results r ON r.club_id = c.id LEFT JOIN tournaments t ON t.id = r.tournament_id
       WHERE ${where.join(" AND ")} ${cond} GROUP BY c.id HAVING games >= ${minG} AND tourneys >= ${minE} ORDER BY ${SORTS[sort]} ${dir}, tourneys DESC, games DESC, c.name`, [...f.params, ...f.params, ...params, ...f.params]);
@@ -61,7 +61,7 @@ export function club({ parts, query }) {
   const f = filterSql(query);
   const cond = f.where ? f.where.replace("WHERE ", "AND ") : "", fp = f.params;
   const total = one(`SELECT COUNT(*) g, SUM(pf > pa) w, SUM(pf = pa) d, SUM(pf < pa) l, SUM(pf) - SUM(pa) gd FROM club_results r JOIN tournaments t ON t.id = r.tournament_id WHERE r.club_id = ? ${cond}`, [id, ...fp]);
-  const titles = one(`SELECT SUM(s.rank = 1) gold, SUM(s.rank <= 3) podium FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE tm.club_id = ? ${cond}`, [id, ...fp]);
+  const titles = one(`SELECT SUM(s.rank = 1 AND ${TOP_TIER}) gold, SUM(s.rank <= 3 AND ${TOP_TIER}) podium FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE tm.club_id = ? ${cond}`, [id, ...fp]);
   const teams = q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, COUNT(r.team_id) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, COUNT(DISTINCT e.tournament_id) n
                    FROM teams tm JOIN ${ENTRIES} e ON e.team_id = tm.id JOIN tournaments t ON t.id = e.tournament_id
                    LEFT JOIN results r ON r.tournament_id = e.tournament_id AND r.team_id = e.team_id WHERE tm.club_id = ? ${cond} GROUP BY tm.id ORDER BY n DESC, g DESC`, [id, ...fp]);
@@ -107,7 +107,7 @@ export function team({ parts, query }) {
   const f = filterSql(query);
   const cond = f.where ? f.where.replace("WHERE ", "AND ") : "", fp = f.params;
   const total = one(`SELECT COUNT(*) g, SUM(pf > pa) w, SUM(pf = pa) d, SUM(pf < pa) l, SUM(pf) - SUM(pa) gd FROM results r JOIN tournaments t ON t.id = r.tournament_id WHERE r.team_id = ? ${cond}`, [id, ...fp]);
-  const titles = one(`SELECT SUM(s.rank = 1) gold, SUM(s.rank <= 3) podium FROM standings s JOIN tournaments t ON t.id = s.tournament_id WHERE s.team_id = ? ${cond}`, [id, ...fp]);
+  const titles = one(`SELECT SUM(s.rank = 1 AND ${TOP_TIER}) gold, SUM(s.rank <= 3 AND ${TOP_TIER}) podium FROM standings s JOIN tournaments t ON t.id = s.tournament_id WHERE s.team_id = ? ${cond}`, [id, ...fp]);
   const bySeason = seasonRows("tm.id", id, cond, fp, true);
   const history = q(`SELECT t.id, t.name, t.season, t.year, (SELECT s.rank FROM standings s WHERE s.tournament_id = t.id AND s.team_id = e.team_id LIMIT 1) rank,
         (SELECT COUNT(*) FROM standings s2 WHERE s2.tournament_id = t.id) field,
