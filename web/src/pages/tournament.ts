@@ -33,12 +33,27 @@ function winnersStrip(rel, t) {
 }
 
 /* One game as a two-row box (home above away), winner in bold. Team rows link to the team and carry data-team for hover tracing. */
+/* A bracket row has a fixed width, so a name is fitted by its drawn width, not its letter count. A name that is too long
+   first loses its "Open" or "Women" (the whole bracket is one division), then is cut short, keeping the team number.
+   The full name stays in the row's tooltip. */
+let pen: CanvasRenderingContext2D | null = null;
+function fitName(name: string, room: number, weight: number) {
+  pen ||= document.createElement("canvas").getContext("2d")!;
+  pen.font = `${weight} 13px ${getComputedStyle(document.body).fontFamily}`;
+  const fits = (s: string) => pen!.measureText(s).width <= room;
+  if (fits(name)) return name;
+  const short = name.replace(/ (Open|Women|Men|Mixed)(?=( (\d+|[A-D]))?$)/, "");
+  if (fits(short)) return short;
+  const tail = / (\d+|[A-D])$/.exec(short)?.[0] || "";
+  let base = short.slice(0, short.length - tail.length);
+  while (base.length > 1 && !fits(`${base.trimEnd()}…${tail}`)) base = base.slice(0, -1);
+  return `${base.trimEnd()}…${tail}`;
+}
 function bkBox(g, x, yy, BW, BH, tag, cls = "", seeds: any = null) {
-  const fit = Math.floor(BW / 8) - (seeds ? 3 : 0), pad = seeds ? 29 : 9;
-  const clip = (s) => { s = s || "?"; return s.length > fit ? s.slice(0, fit - 1) + "…" : s; };
+  const pad = seeds ? 29 : 9, room = BW - pad - 34;  // 34: the score and the space before it
   const has = g.home_score != null && g.away_score != null;
   const hw = has && g.home_score > g.away_score, aw = has && g.away_score > g.home_score;
-  const row = (t, name, score, c, dy) => `<a class="bk-team ${c}" data-team="${t}" href="#/team/${t}"><title>${esc(name || "?")}</title><rect x="${x}" y="${yy + dy}" width="${BW}" height="${BH / 2}"/>${seeds ? `<text class="bk-seed" x="${x + 22}" y="${yy + dy + BH / 4 + 4}" text-anchor="end">${seeds[t]}</text>` : ""}<text x="${x + pad}" y="${yy + dy + BH / 4 + 5}">${esc(clip(name))}</text><text class="sc" x="${x + BW - 9}" y="${yy + dy + BH / 4 + 5}" text-anchor="end">${has ? score : ""}</text></a>`;
+  const row = (t, name, score, c, dy) => `<a class="bk-team ${c}" data-team="${t}" href="#/team/${t}"><title>${esc(name || "?")}</title><rect x="${x}" y="${yy + dy}" width="${BW}" height="${BH / 2}"/>${seeds ? `<text class="bk-seed" x="${x + 22}" y="${yy + dy + BH / 4 + 4}" text-anchor="end">${seeds[t]}</text>` : ""}<text x="${x + pad}" y="${yy + dy + BH / 4 + 5}">${esc(fitName(name || "?", room, c === "win" ? 700 : 400))}</text><text class="sc" x="${x + BW - 9}" y="${yy + dy + BH / 4 + 5}" text-anchor="end">${has ? score : ""}</text></a>`;
   return `<g class="bk-game">${tag ? `<text class="bk-tag" x="${x}" y="${yy - 7}">${tag}</text>` : ""}<rect class="bk-box ${cls}" x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="3"/>
     <line class="bk-div" x1="${x}" x2="${x + BW}" y1="${yy + BH / 2}" y2="${yy + BH / 2}"/>${row(g.home_team_id, g.hn, g.home_score, hw ? "win" : aw ? "lose" : "", 0)}${row(g.away_team_id, g.an, g.away_score, aw ? "win" : hw ? "lose" : "", BH / 2)}</g>`;
 }
