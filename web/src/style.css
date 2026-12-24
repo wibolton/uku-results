@@ -573,6 +573,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 }
 /* Fun stats: the chain of wins and the lists. */
 .fun-lists > .tabs { max-width: 760px; }  /* a name and a figure or two: any wider and the eye loses the row */
+.fun-lists .tablist { flex-wrap: wrap; overflow: visible; gap: 4px 20px; }  /* four names: one line on a wide screen, wrapped on a narrow one, never cut off */
 /* The filters cover every list, so they stay in reach while the lists scroll by. */
 .fun-lists { border-top: 1px solid var(--rule); margin-top: 32px; }  /* the line sits above the filters: they belong to the lists below it */
 .fun-lists > .filters { position: sticky; top: var(--bar-h); z-index: 6; background: var(--paper); margin-top: 0; padding: 14px 0 10px; }
