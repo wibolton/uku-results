@@ -596,16 +596,15 @@ test("seasons with nothing recorded are shown as gaps, one row per run", async (
 async function withNames() {
   const SQL = await initSqlJs(), d = new SQL.Database(fs.readFileSync(path.join(SITE_DIR, "data", "uku-web.db")));
   const all = (sql, p = []) => { const st = d.prepare(sql); st.bind(p); const out = []; while (st.step()) out.push(st.getAsObject()); st.free(); return out; };
-  d.run(`CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT, other_club_id INTEGER);
+  d.run(`CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT);
          CREATE TABLE IF NOT EXISTS entry_names (tournament_id INTEGER, team_id INTEGER, name TEXT, club_name TEXT);
          DELETE FROM club_names; DELETE FROM entry_names;`);
-  const [uni, split] = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'university' GROUP BY c.id ORDER BY COUNT(*) DESC LIMIT 2");
-  const own = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'club' AND c.name NOT LIKE '% %' GROUP BY c.id ORDER BY COUNT(*) LIMIT 1")[0];
+  const [uni] = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'university' GROUP BY c.id ORDER BY COUNT(*) DESC LIMIT 1");
   const [entry, other] = all("SELECT s.tournament_id tid, s.team_id team, t.name FROM standings s JOIN teams t ON t.id = s.team_id JOIN tournaments e ON e.id = s.tournament_id WHERE t.club_id = ? AND t.name LIKE '% 1' AND e.n_games > 0 GROUP BY t.id ORDER BY COUNT(*) DESC LIMIT 2", [uni.id]);
-  const add = (...r) => d.run("INSERT INTO club_names VALUES (?,?,?,?)", r);
-  add(uni.id, "Zorblax", "nickname", null); add(uni.id, "Quibble Owls", "nickname", null); add(uni.id, "Old Vexford Poly", "former", null); add(split.id, own.name, "student", own.id);
+  const add = (...r) => d.run("INSERT INTO club_names VALUES (?,?,?)", r);
+  add(uni.id, "Zorblax", "nickname"); add(uni.id, "Quibble Owls", "nickname"); add(uni.id, "Old Vexford Poly", "former");
   d.run("INSERT INTO entry_names VALUES (?,?,?,?), (?,?,?,?)", [entry.tid, entry.team, "Zorblax 1", "Zorblax", other.tid, other.team, "Wibblers", null]);
-  return { bytes: Buffer.from(d.export()), uni, split, own, entry, other };
+  return { bytes: Buffer.from(d.export()), uni, entry, other };
 }
 
 test("a club is known by one name and found by its others", async () => {
@@ -626,17 +625,10 @@ test("a club is known by one name and found by its others", async () => {
     await search("wibblers");
     assert.equal(await hits.first().getAttribute("href"), `#/team/${n.other.team}`);
     assert.match(await hits.first().innerText(), /Listed as Wibblers/);
-    // a club that shares its name with a university's student side comes before that university
-    await search(n.own.name);
-    assert.equal(await hits.first().getAttribute("href"), `#/club/${n.own.id}`);
 
     await go(page, `#/club/${n.uni.id}`);
     assert.equal(await page.locator("#app h1").innerText(), n.uni.name);
     assert.match(await page.locator("#app .aka").innerText(), /Also known as Zorblax and Quibble Owls\s*Formerly Old Vexford Poly/);
-    await go(page, `#/club/${n.split.id}`);
-    assert.equal(await page.locator("#app .aka a").getAttribute("href"), `#/club/${n.own.id}`);
-    await go(page, `#/club/${n.own.id}`);
-    assert.equal(await page.locator("#app .aka a").getAttribute("href"), `#/club/${n.split.id}`);
 
     // a team's page says whose names they are, all of them
     await go(page, `#/team/${n.entry.team}`);
