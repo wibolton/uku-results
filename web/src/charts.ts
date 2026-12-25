@@ -11,7 +11,7 @@ export const CC = {
   ink: "#111936", muted: "#565e78", rule: "#dfe2dc", paper: "#fbfbf7", navy: "#14205c", lime: "#c8f03a",
   gold: "#efbd2f", silver: "#b3bccb", bronze: "#cf8d57", bar: "#c3cae0",
   // division trio, validated for colour blindness on all pairs against the paper surface
-  open: "#2563eb", women: "#d9560b", mixed: "#0d8a6a", other: "#565e78",
+  open: "#00869e", women: "#c2620e", mixed: "#6d45c4", other: "#565e78",
 };
 const chEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c]);
 export const tipAttr = (lines) => `data-tip="${chEsc(lines.filter((x) => x != null && x !== "").join("\n"))}" tabindex="0"`;
@@ -168,5 +168,5 @@ export function placementChart(entries, seasons, o: ChartOpts = {}) {
     g += e.href ? `<a href="${chEsc(e.href)}">${dot}${hit}</a>` : dot + hit;
   });
   const groups = o.legend || [];
-  return axisChart({ ax, plot: g, W, H, left, right, axR, label: o.aria || "Finishing positions by season" }) + (groups.length > 1 ? legendHtml(groups) : "") + `<p class="note">Each dot is one tournament. Higher is better; the scale is compressed so lower finishes stay on the chart.</p>`;
+  return axisChart({ ax, plot: g, W, H, left, right, axR, label: o.aria || "Finishing positions by season" }) + (groups.length > 1 ? legendHtml(groups) : "");
 }

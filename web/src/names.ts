@@ -76,6 +76,6 @@ export function sheetNames(teamId) {
   if (!by.size) return "";
   const events = (rows: Row[]) => `<ul>${rows.map((r) => `<li><a href="#/tournament/${r.id}">${esc(r.event)}</a></li>`).join("")}</ul>`;
   const rows = [...by].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  return `<section class="sec sheet-names">${tableToggle(`<p class="note">Where a schedule used a different name from ours. Seeding codes are left out.</p><dl>${rows.map(([name, ev]) =>
+  return `<section class="sec sheet-names">${tableToggle(`<p class="note">Where a schedule used a different name from ours.</p><dl>${rows.map(([name, ev]) =>
     `<div><dt>${esc(name)}</dt><dd>${ev.length > 3 ? tableToggle(events(ev), `${ev.length} events`) : events(ev)}</dd></div>`).join("")}</dl>`, "Names on original schedules")}</section>`;
 }

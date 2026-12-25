@@ -1,14 +1,20 @@
-import { L, app, esc, noMatches, parseHash, q, sect, wordMatch } from "../core";
+import { L, app, esc, noMatches, ordinal, parseHash, q, sect, wordMatch } from "../core";
 import { SCOPE, bindTabs, paged, tabbed } from "../shared";
 import { bindFilters, filterBar, filterSql } from "../filters";
 import { allSeries, winnersByYear } from "./series";
 import { confetti } from "../eggs";
 /* Page: fun stats. All-time lists that are more fun than serious, and a chain of wins to the national champions. */
 
-/* A ranked list, a page at a time: rows are [main cell, ...figures]. */
-const list = (heads: string[], rows: any[][]) =>
-  paged(rows, `<table class="rows"><thead><tr><th class="n rank">#</th><th>${heads[0]}</th>${heads.slice(1).map((h) => `<th class="n">${h}</th>`).join("")}</tr></thead><tbody>
-  ${rows.map(([main, ...figs], i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${main}</td>${figs.map((f, j) => `<td class="n num${j ? " dim" : ""}">${f}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+/* A ranked list, a page at a time: rows are [main cell, ...figures]. `wide` adds a column of detail where there is room for it;
+   `sorted` is the figure the list arrives ordered by, when its header should say so. */
+const list = (heads: string[], rows: any[][], wide?: { head: string; cells: string[] }, sorted?: number, extra = 0) =>  // the last `extra` figures are left off phones
+  paged(rows, `<table class="rows board"><thead><tr><th class="n rank">#</th><th>${heads[0]}</th>${wide ? `<th class="hide-s">${wide.head}</th>` : ""}${heads.slice(1).map((h, j) => `<th class="n${j >= heads.length - 1 - extra ? " hide-s" : ""}${j === sorted ? ` desc" data-dir="desc" aria-sort="descending` : ""}">${h}</th>`).join("")}</tr></thead><tbody>
+  ${rows.map(([main, ...figs], i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${main}</td>${wide ? `<td class="hide-s">${wide.cells[i]}</td>` : ""}${figs.map((f, j) => `<td class="n num${j ? " dim" : ""}${j >= figs.length - extra ? " hide-s" : ""}">${f}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+/* The "?" beside "Adjusted": its text shows on mouseover, keyboard focus or a tap, and pressing it doesn't sort the column. */
+const ADJUSTED_HELP = "Places gained compared with what’s usual for a similar seed.";
+const explain = (text: string) => `<span class="why" tabindex="0" role="note" aria-label="${text}" data-why="${text}">?</span>`;
+/* A tournament and its season, as detail in a column of its own. */
+const event = (tid: number, name: string, season: string) => `${L.t(tid, name, season)}<span class="t-sub under">${esc(season)}</span>`;
 
 /* Every list takes the page's filters: `f` is a condition on tournaments `t`. */
 type Filter = ReturnType<typeof filterSql>;
@@ -26,9 +32,41 @@ const perfectTitles = (f: Filter) => `SELECT ch.team_id, ch.tournament_id, COUNT
 const unbeaten = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, COUNT(*) n FROM (${perfectTitles(f)}) u
   JOIN teams tm ON tm.id = u.team_id GROUP BY tm.id ORDER BY n DESC, tm.name`, f.params);
 
+/* The most recent of a team's rows from a query that gives tid, event and season, newest first. */
+const latest = (rows: any[], sql: (team: number) => Record<string, any>[]) => rows.map((r) => { const e = sql(r.id)[0]; return e ? event(e.tid, e.event, e.season) : ""; });
+
 /* Teams by second places, one a tournament. */
 const secondPlaces = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, COUNT(DISTINCT t.id) n FROM standings s
   JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${and(f, "s.rank = 2")} GROUP BY tm.id ORDER BY n DESC, tm.name`, f.params);
+
+/* Single tournaments where a team finished furthest above its seeding. Data files built before seedings have no seeds. */
+const hasSeeds = () => q("PRAGMA table_info(standings)").some((c) => c.name === "seed");
+const climbs = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, t.id tid, t.name event, t.season, s.seed, s.rank, s.seed - s.rank up FROM standings s
+  JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${and(f, "s.seed - s.rank >= 3")} ORDER BY up DESC, s.rank, t.year DESC, tm.name`, f.params);
+
+/* Teams that usually finish above their seed, over ten or more seeded entries. `gained` is the plain average of places gained. `adjusted`
+   compares each entry with what is usual for a seed from the same tenth of its field, so a bottom seed gets no credit for having
+   nowhere to go but up. The list is ordered by `adjusted`. */
+const MIN_ENTRIES = 10;
+function underrated(f: Filter) {
+  const rows = q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, t.id tid, t.name event, t.season, s.seed, s.rank, n.field FROM standings s
+    JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id
+    JOIN (SELECT tournament_id, COUNT(*) field FROM standings GROUP BY tournament_id) n ON n.tournament_id = s.tournament_id
+    ${and(f, "s.seed IS NOT NULL AND s.rank IS NOT NULL")} ORDER BY t.year DESC, t.name`, f.params);
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  const group = (key: (r: any) => number) => {
+    const groups = new Map<number, any[]>();
+    for (const r of rows) { if (!groups.has(key(r))) groups.set(key(r), []); groups.get(key(r))!.push(r); }
+    return groups;
+  };
+  const tenth = (r) => Math.min(9, Math.floor((10 * (r.seed - 1)) / Math.max(1, r.field - 1)));
+  const usual = new Map([...group(tenth)].map(([k, v]) => [k, mean(v.map((r) => r.seed - r.rank))]));
+  return [...group((r) => r.id).values()].filter((v) => v.length >= MIN_ENTRIES)
+    .map((v) => ({ ...v[0], entries: v.length, gained: mean(v.map((r) => r.seed - r.rank)), adjusted: mean(v.map((r) => r.seed - r.rank - usual.get(tenth(r))!)),
+      best: v.reduce((a, b) => (b.seed - b.rank > a.seed - a.rank ? b : a)) }))
+    .filter((r) => r.adjusted > 0).sort((a, b) => b.adjusted - a.adjusted || b.entries - a.entries || a.name.localeCompare(b.name));
+}
+const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 
 /* What a row's figure is made of, opened under its name. */
 const drill = (label: string, kind: string, team: number) => `<details class="drill" data-kind="${kind}" data-team="${team}"><summary>${label}</summary><ul></ul></details>`;
@@ -43,6 +81,13 @@ const winsOf = (team: number, f: Filter): string[] => q(`SELECT r.pf, r.pa, b.na
 const secondsOf = (team: number, f: Filter): string[] => q(`SELECT DISTINCT t.id, t.name, t.season FROM standings s JOIN tournaments t ON t.id = s.tournament_id
   ${and(f, "s.team_id = ? AND s.rank = 2")} ORDER BY t.season DESC, t.name`, [...f.params, team])
   .map((r) => `${L.t(r.id, r.name, r.season)}<small>${esc(r.season)}</small>`);
+
+const lastTitle = (team: number, f: Filter) => q(`SELECT t.id tid, t.name event, t.season FROM (${perfectTitles(f)}) u
+  JOIN tournaments t ON t.id = u.tournament_id WHERE u.team_id = ? ORDER BY t.season DESC, t.name LIMIT 1`, [...f.params, team]);
+const lastSecond = (team: number, f: Filter) => q(`SELECT t.id tid, t.name event, t.season FROM standings s JOIN tournaments t ON t.id = s.tournament_id
+  ${and(f, "s.team_id = ? AND s.rank = 2")} ORDER BY t.season DESC, t.name LIMIT 1`, [...f.params, team]);
+const lastOnePoint = (team: number, f: Filter) => q(`SELECT t.id tid, t.name event, t.season FROM results r JOIN tournaments t ON t.id = r.tournament_id
+  ${and(f, "r.team_id = ? AND r.pf = r.pa + 1 AND r.pf > 1")} ORDER BY t.season DESC, t.name LIMIT 1`, [...f.params, team]);
 
 /* A team's name without its division word, split from what marks it as a first or second side: "Bristol Mixed 2" is Bristol, 2. */
 function side(name: string) {
@@ -111,7 +156,7 @@ function matching(teams, text: string) {
 /* Beside the search: the chosen team's club and division, as team names alone are often shared. */
 const tagOf = (t) => `<small>${esc(t.club_name)}</small> ${sect(t.gender, t.age_category)}`;
 function chainHtml(team: any) {
-  if (!team) return `<p class="note">Type your team’s name to see its route to the national champions.</p>`;
+  if (!team) return "";
   const div = divisionOf(team), champ = champion(div);
   if (!champ) return `<p class="note">There are no recorded ${div.label} national champions to chase.</p>`;
   const title = `the ${champ.season} ${div.label} national champions`;
@@ -129,27 +174,33 @@ export function fun({ query }) {
   const teams = allTeams();
   let team = teams.find((t) => t.id === +query.team) || null;
   const f = filterSql(query);
-  const upsets = seconds(f);
+  const upsets = seconds(f), risers = hasSeeds() ? climbs(f) : null, under = hasSeeds() ? underrated(f) : null;
   const close = onePoint(f), perfect = unbeaten(f), nearly = secondPlaces(f);
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
   const panels = [
-    { tab: "Unbeaten champions", note: "Titles won without dropping a game, with at least six games played.",
-      body: `<div id="f-unbeaten">${orNone(perfect, () => list(["Team", "Titles"], perfect.map((r) => [who(r) + drill("Show titles", "titles", r.id), r.n])))}</div>` },
-    { tab: "Always the bridesmaid", note: "Second places, the most first.",
-      body: `<div id="f-nearly">${orNone(nearly, () => list(["Team", "Silver medals"], nearly.map((r) => [who(r) + drill("Show tournaments", "seconds", r.id), r.n])))}</div>` },
-    { tab: "One-point wins", note: "Games won by a single point.",
-      body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l])))}</div>` },
-    { tab: "Seconds beat firsts", note: "Wins by a club’s second team over its first, biggest first.",
-      body: `<div id="f-seconds">${orNone(upsets, () => paged(upsets, `<table class="rows"><thead><tr><th>Result</th><th class="n">Score</th></tr></thead><tbody>${upsets.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` },
+    { tab: "Unbeaten champions", note: "Six or more games, none lost.",
+      body: `<div id="f-unbeaten">${orNone(perfect, () => list(["Team", "Titles"], perfect.map((r) => [who(r) + drill("Show titles", "titles", r.id), r.n]), { head: "Latest", cells: latest(perfect, (id) => lastTitle(id, f)) }))}</div>` },
+    { tab: "Always the bridesmaid", body: `<div id="f-nearly">${orNone(nearly, () => list(["Team", "Silver medals"], nearly.map((r) => [who(r) + drill("Show tournaments", "seconds", r.id), r.n]), { head: "Latest", cells: latest(nearly, (id) => lastSecond(id, f)) }))}</div>` },
+    { tab: "One-point wins", body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l]), { head: "Latest one-point win", cells: latest(close, (id) => lastOnePoint(id, f)) }))}</div>` },
+    { tab: "Seconds beat firsts", body: `<div id="f-seconds">${orNone(upsets, () => paged(upsets, `<table class="rows board"><thead><tr><th>Result</th><th class="hide-s">Tournament</th><th class="n">Score</th></tr></thead><tbody>${upsets.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="hide-s">${event(r.tid, r.event, r.season)}</td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` },
   ];
-  app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1></div>
+  if (risers) panels.push({ tab: "Beat the seeding", note: "Three places or more, at events with a recorded seeding.",
+    body: `<div id="f-climbs">${orNone(risers, () => list(["Team", "Places up", "Seed", "Finish"], risers.map((r) => [`${who(r)}<span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span>`, `<span class="mv up">▲${r.up}</span>`, ordinal(r.seed), ordinal(r.rank)]), { head: "Tournament", cells: risers.map((r) => event(r.tid, r.event, r.season)) }))}</div>` });
+  if (under) panels.push({ tab: "Most underrated", note: "Teams that regularly finish higher than others with a similar seed.",
+    body: `<div id="f-under">${orNone(under, () => list(["Team", `Adjusted ${explain(ADJUSTED_HELP)}`, "Avg. gained", "Tournaments"], under.map((r) => [who(r), signed(r.adjusted), signed(r.gained), r.entries]),
+      { head: "Best climb", cells: under.map((r) => `<span class="mv up">▲${r.best.seed - r.best.rank}</span> ${L.t(r.best.tid, r.best.event, r.best.season)}<span class="t-sub under">${esc(r.best.season)}</span>`) }, 0, 1))}</div>` });
+  // the most interesting first: the first one is what opens
+  const ORDER = ["Most underrated", "Beat the seeding", "Seconds beat firsts", "Unbeaten champions", "Always the bridesmaid", "One-point wins"];
+  panels.sort((a, b) => ORDER.indexOf(a.tab) - ORDER.indexOf(b.tab));
+  app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1><p class="note"><a href="#/stats">Stats</a>: titles, wins and rivalries.</p></div>
     <section class="sec chain-sec" id="f-chain"><div><h2>Beat the champions</h2>
       <div class="chain-pick"><div class="searchbox"><input type="search" id="chain-find" placeholder="Find your team" aria-label="Find your team" autocomplete="off" enterkeyhint="go" value="${esc(team?.name || "")}"><div class="results" hidden></div></div><span id="chain-tag">${team ? tagOf(team) : ""}</span></div>
       </div><div id="chain-out" aria-live="polite">${chainHtml(team)}</div></section>
     <div class="fun-lists foldable">${filterBar(query, { only: [...SCOPE, "type", "season"], seasonRange: true })}
     ${tabbed("Fun lists", "fun", panels)}</div>`;
   bindTabs();
+  app.querySelectorAll<HTMLElement>(".why").forEach((w) => ["click", "keydown"].forEach((type) => w.addEventListener(type, (e) => e.stopPropagation())));
   // A hidden extra: tapping the bridesmaids' tab when it is already open throws them some confetti.
   app.querySelector<HTMLElement>(".fun-lists .tablist")!.addEventListener("click", (e) => {
     const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]");
