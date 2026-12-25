@@ -710,6 +710,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .sd.dim g:not(.lit), .sd.dim li:not(.lit) { opacity: .2; }
 .sd li.lit { background: var(--paper-2); }
 .standings tr.lit td { background: #e6f7a8; }  /* the bracket's highlight colour, softened */
+.rows tr.pick td, .games td.pick, .xtab th.pick, .xtab tr.pick > th { background: #e6f7a8; }  /* a team picked in the standings, in the pools and game lists */
 /* A column's explainer: a small "?" whose text drops below it. */
 .why { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px; border-radius: 50%; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 700; cursor: help; vertical-align: middle; }
 .why::after { content: attr(data-why); position: absolute; top: calc(100% + 8px); right: -8px; z-index: 8; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: 4px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; visibility: hidden; opacity: 0; transition: opacity .15s; }
