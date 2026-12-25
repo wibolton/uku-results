@@ -50,13 +50,16 @@ function fitName(name: string, room: number, weight: number) {
   while (base.length > 1 && !fits(`${base.trimEnd()}…${tail}`)) base = base.slice(0, -1);
   return `${base.trimEnd()}…${tail}`;
 }
-function bkBox(g, x, yy, BW, BH, tag, cls = "", seeds: any = null) {
+function bkBox(g, x, yy, BW, BH, tag, cls = "", seeds: any = null, flip = false) {
   const pad = seeds ? 29 : 9, room = BW - pad - 34;  // 34: the score and the space before it
   const has = g.home_score != null && g.away_score != null;
-  const hw = has && g.home_score > g.away_score, aw = has && g.away_score > g.home_score;
+  // the higher seed (lower number) goes on top; otherwise the home team does
+  const H = { t: g.home_team_id, n: g.hn, s: g.home_score }, A = { t: g.away_team_id, n: g.an, s: g.away_score };
+  const [top, bot] = flip ? [A, H] : [H, A];
+  const tw = has && top.s > bot.s, bw = has && bot.s > top.s;
   const row = (t, name, score, c, dy) => `<a class="bk-team ${c}" data-team="${t}" href="#/team/${t}"><title>${esc(name || "?")}</title><rect x="${x}" y="${yy + dy}" width="${BW}" height="${BH / 2}"/>${seeds ? `<text class="bk-seed" x="${x + 22}" y="${yy + dy + BH / 4 + 4}" text-anchor="end">${seeds[t]}</text>` : ""}<text x="${x + pad}" y="${yy + dy + BH / 4 + 5}">${esc(fitName(name || "?", room, c === "win" ? 700 : 400))}</text><text class="sc" x="${x + BW - 9}" y="${yy + dy + BH / 4 + 5}" text-anchor="end">${has ? score : ""}</text></a>`;
   return `<g class="bk-game">${tag ? `<text class="bk-tag" x="${x}" y="${yy - 7}">${tag}</text>` : ""}<rect class="bk-box ${cls}" x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="3"/>
-    <line class="bk-div" x1="${x}" x2="${x + BW}" y1="${yy + BH / 2}" y2="${yy + BH / 2}"/>${row(g.home_team_id, g.hn, g.home_score, hw ? "win" : aw ? "lose" : "", 0)}${row(g.away_team_id, g.an, g.away_score, aw ? "win" : hw ? "lose" : "", BH / 2)}</g>`;
+    <line class="bk-div" x1="${x}" x2="${x + BW}" y1="${yy + BH / 2}" y2="${yy + BH / 2}"/>${row(top.t, top.n, top.s, tw ? "win" : bw ? "lose" : "", 0)}${row(bot.t, bot.n, bot.s, bw ? "win" : tw ? "lose" : "", BH / 2)}</g>`;
 }
 
 /* Knockout bracket, read left to right: early rounds on the left, converging on the last round on the right.
@@ -145,7 +148,9 @@ function bracketForest(gs, rankOf) {
     if (cs.length) tree.col = Math.min(Dmax, Math.max(...cs) + 1);
   }
   for (const n of nodes) { n.x = colX(n.col); n.top = n.y + TOP; }
-  const rowY = (n, t) => n.top + (t === n.g.home_team_id ? BH * 0.25 : BH * 0.75);
+  // the higher seed (lower rank number) is drawn on top: flip a game when its away team outranks its home team
+  const flipped = (g) => { const a = rankOf[g.home_team_id], b = rankOf[g.away_team_id]; return !!a && !!b && b < a; };
+  const rowY = (n, t) => n.top + (t === (flipped(n.g) ? n.g.away_team_id : n.g.home_team_id) ? BH * 0.25 : BH * 0.75);
 
   const tagFor = (n) => {
     if (n.depth) return "";
@@ -178,7 +183,7 @@ function bracketForest(gs, rankOf) {
   };
   for (const n of nodes) {
     for (const t of teamsIn(n.g)) { const p = feeder(t, n.g), c = p && nodeOf.get(p); if (c) link(c, n, t); }
-    boxes += bkBox(n.g, n.x, n.top, BW, BH, tagFor(n), n === main && isFinal ? "final" : "", seedsOf.get(n.g));
+    boxes += bkBox(n.g, n.x, n.top, BW, BH, tagFor(n), n === main && isFinal ? "final" : "", seedsOf.get(n.g), flipped(n.g));
   }
   const lines = wins;
   const label = (c) => { const k = (playedOff ? main.col : Dmax) - c; return k < 0 ? "Play-offs" : k === 0 ? (isFinal ? "Final" : "Last round") : isFinal && k === 1 ? "Semi-finals" : isFinal && k === 2 ? "Quarter-finals" : `Round ${c + 1}`; };
