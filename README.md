@@ -26,6 +26,7 @@ web/src/filters.ts  filter bar, row filters, sorting, SQL views
 web/src/search.ts   search boxes and the "/" finder
 web/src/shared.ts   building blocks used by several pages
 web/src/charts.ts   SVG/HTML chart helpers
+web/src/seeds.ts    the seed each team carries into each game
 web/src/pages/*.ts  one module per page
 web/src/router.ts   routing, database loading and startup
 web/src/style.css, web/src/fonts/

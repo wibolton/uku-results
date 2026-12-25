@@ -709,6 +709,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .sd g, .sd li { transition: opacity .15s; }
 .sd.dim g:not(.lit), .sd.dim li:not(.lit) { opacity: .2; }
 .sd li.lit { background: var(--paper-2); }
+.g-seed { font-size: 12px; font-weight: 400; color: var(--muted); }  /* the seed a team carries into the game */
 .standings tr.lit td { background: #e6f7a8; }  /* the bracket's highlight colour, softened */
 .rows tr.pick td, .games td.pick, .xtab th.pick, .xtab tr.pick > th { background: #e6f7a8; }  /* a team picked in the standings, in the pools and game lists */
 /* A column's explainer: a small "?" whose text drops below it. */
