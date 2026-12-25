@@ -26,7 +26,6 @@ web/src/filters.ts  filter bar, row filters, sorting, SQL views
 web/src/search.ts   search boxes and the "/" finder
 web/src/shared.ts   building blocks used by several pages
 web/src/charts.ts   SVG/HTML chart helpers
-web/src/order.ts    game play order and pool finishing order
 web/src/pages/*.ts  one module per page
 web/src/router.ts   routing, database loading and startup
 web/src/style.css, web/src/fonts/
@@ -42,6 +41,6 @@ BASELINE_DIR=<other copy of the site> npm test   # also require identical page t
 Browser smoke tests (playwright-core driving your installed Chrome; `BROWSER=msedge` for Edge) cover every route, console errors, search, bracket drawing and toggling, sorting, filters, Back and keyboard behaviour, and page width on phone, tablet and desktop.
 
 ## Updating the data
-Only `web/public/data/uku-web.db` is regenerated, by the private pipeline. Everything else here is edited directly. That includes `games.home_seed` / `away_seed`, the seed each side carried into a game.
+Only `web/public/data/uku-web.db` is regenerated, by the private pipeline. Everything else here is edited directly. That includes `games.home_seed` / `away_seed`, the seed each side carried into a game, and the `pool_teams` table (finishing place, start and end seed per pool).
 
 The `@fontsource` packages are only there to refresh the woff2 files in `web/src/fonts/`.

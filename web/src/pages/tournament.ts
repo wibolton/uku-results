@@ -5,7 +5,6 @@ import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, 
 import { club, team } from "./clubs";
 import { enteredAs } from "../names";
 import { seedChart, trace as traceChart } from "../seeding";
-import { playOrder, poolOrder } from "../order";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
 /* The gender / age group shared by more than half the teams; only teams that differ carry their own tag. */
 function sharedTags(teams, gk, ak) {
@@ -62,6 +61,16 @@ function bkBox(g, x, yy, BW, BH, tag, cls = "", seeds: any = null, flip = false)
   return `<g class="bk-game">${tag ? `<text class="bk-tag" x="${x}" y="${yy - 7}">${tag}</text>` : ""}<rect class="bk-box ${cls}" x="${x}" y="${yy}" width="${BW}" height="${BH}" rx="3"/>
     <line class="bk-div" x1="${x}" x2="${x + BW}" y1="${yy + BH / 2}" y2="${yy + BH / 2}"/>${row(top.t, top.n, top.s, tw ? "win" : bw ? "lose" : "", 0)}${row(bot.t, bot.n, bot.s, bw ? "win" : tw ? "lose" : "", BH / 2)}</g>`;
 }
+
+const WD = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const dayKey = (d) => {  // "Saturday", "Sat 22 Jun 2024" or nothing -> something sortable
+  if (!d) return 9e9;
+  const s = String(d).toLowerCase(), m = /(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4})/.exec(s);
+  return m && MON[m[2]] ? +m[3] * 1e4 + MON[m[2]] * 100 + +m[1] : 1e9 + (WD[s.slice(0, 3)] ?? 8);
+};
+const mins = (t) => { const m = /(\d{1,2})[:.](\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : 1e6; };  // "9:30" -> 570
+const playOrder = (games: any[]) => [...games].sort((a, b) => dayKey(a.day) - dayKey(b.day) || mins(a.time) - mins(b.time) || a.id - b.id);
 
 /* Knockout bracket, read left to right: early rounds on the left, converging on the last round on the right.
    Built from the games themselves: a team's "previous game" is the one it played just before. Every game that is the last for both its
@@ -195,6 +204,8 @@ export function tournament({ parts }) {
   const games = q(`SELECT g.*, h.name hn, h.club_id hc, h.gender hg, h.age_category ha, a.name an, a.club_id ac, a.gender ag, a.age_category aa FROM games g
                    LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id
                    WHERE g.tournament_id = ? ORDER BY g.id`, [id]);
+  const poolTeams = q("SELECT 1 FROM sqlite_master WHERE name = 'pool_teams'").length
+    ? q("SELECT pool, team_id, position, start_seed, end_seed FROM pool_teams WHERE tournament_id = ?", [id]) : [];
   const byStage: Record<string, any> = {};
   for (const g of games) (byStage[g.stage || "other"] ||= []).push(g);
   const champ = standings.find((s) => s.rank === 1);
@@ -261,7 +272,7 @@ export function tournament({ parts }) {
       }).join("")}</tr>`).join("")}</tbody></table></div>`;
     return groups.map(grid).join("");
   };
-  /* Pools: one card per pool, from the game code (e.g. "A3vA5" is pool A). Teams ranked by wins, ties split as in `poolOrder`. */
+  /* Pools: one card per pool, from the game code (e.g. "A3vA5" is pool A). Order and seeds come from the data's pool_teams table. */
   const poolOf = (g) => { const m = /^([A-Za-z]+)\d/.exec(g.game_code || ""); return m ? m[1].toUpperCase() : null; };
   const poolsSection = (gs) => {
     const groups: Record<string, any> = {}, other: any[] = [];
@@ -282,16 +293,17 @@ export function tournament({ parts }) {
         side(g.home_team_id, g.hn, g.hc, g.hg, g.ha, g.home_score, g.away_score);
         side(g.away_team_id, g.an, g.ac, g.ag, g.aa, g.away_score, g.home_score);
       }
-      // teams nothing separates go by the seed they came in with, then name
-      const entry = (t) => { const g = pg.find((x) => seeds.get(x)?.[t] != null); return g ? seeds.get(g)![t] : 999; };
-      const order = poolOrder(pg, Object.values(rec).map((r) => r.id), (a, b) => entry(a) - entry(b) || (rec[a].name || "").localeCompare(rec[b].name || "")).map((id) => rec[id]);
+      // finishing place and seeds come with the data; older data files fall back to this pool's record
+      const info = new Map(poolTeams.filter((r) => r.pool === p).map((r) => [r.team_id, r]));
+      const place = (t) => info.get(t.id)?.position ?? Infinity, entry = (t) => info.get(t)?.start_seed ?? 999, end = (t) => info.get(t)?.end_seed ?? 999;
+      const order = Object.values(rec).sort((a, b) => (place(a) - place(b) || 0) || b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || (a.name || "").localeCompare(b.name || ""));
       const played = pg.filter((g) => g.home_score != null && g.away_score != null).length;
-      const seeded = order.some((r) => entry(r.id) !== 999);
-      const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Team</th>${seeded ? '<th class="n">Seed</th>' : ""}<th class="n">${order.some((r) => r.d) ? "W–D–L" : "W–L"}</th><th class="n hide-s">Goals</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr data-team="${r.id}"><td class="n rank">${i + 1}</td><td class="main">${teamLink(r.id, r.name, r.gender, r.age)}</td>${seeded ? `<td class="n num dim">${entry(r.id) === 999 ? "–" : entry(r.id)}</td>` : ""}<td class="n num">${order.some((x) => x.d) ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="n num dim hide-s">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
+      const seeded = order.some((r) => entry(r.id) !== 999), seedCell = (n) => `<td class="n num dim">${n === 999 ? "–" : n}</td>`;
+      const table = `<table class="rows"><thead><tr><th class="n rank" data-first="asc">#</th><th>Team</th>${seeded ? '<th class="n seed" data-first="asc">Start seed</th><th class="n seed" data-first="asc">End seed</th>' : ""}<th class="n">${order.some((r) => r.d) ? "W–D–L" : "W–L"}</th><th class="n hide-s">Goals</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr data-team="${r.id}"><td class="n rank">${i + 1}</td><td class="main">${teamLink(r.id, r.name, r.gender, r.age)}</td>${seeded ? seedCell(entry(r.id)) + seedCell(end(r.id)) : ""}<td class="n num">${order.some((x) => x.d) ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="n num dim hide-s">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
       const grid = crossTable(pg, order.map((r) => r.id));
       return `<div class="pool"><h3>Pool ${esc(p)}${played < pg.length ? ` <small>${played} of ${pg.length} games have scores</small>` : ""}</h3>${table}<div class="folds">${grid ? tableToggle(grid, "Score grid") : ""}${tableToggle(plain(pg), plural(pg.length, "game"))}</div></div>`;
     }).join("");
-    return `<section class="sec" id="s-pools"><h2>Pools</h2><div class="pools">${cards}</div>${other.length ? plain(other, true) : ""}<p class="note">Pools are ordered by wins (a draw is not a win). Level teams are split by the games between them, then by games against common opponents.</p></section>`;
+    return `<section class="sec" id="s-pools"><h2>Pools</h2><div class="pools${poolTeams.some((r) => r.start_seed != null) ? " seeded" : ""}">${cards}</div>${other.length ? plain(other, true) : ""}<p class="note">Pools are ordered by points (3 for a win, 1 for a draw), counting results carried over from an earlier pool. Level teams are split by the games between them, then by games against common opponents.</p></section>`;
   };
   /* Knockout games: a left-to-right bracket (built from the teams' paths through the games) with a list view alongside.
      If the games don't form a sensible bracket it falls back to the list, grouped by day. */

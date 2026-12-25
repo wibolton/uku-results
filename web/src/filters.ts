@@ -155,8 +155,10 @@ export function addSorting() {
         const tables = columnsOf(tb), sizes = tables.map((t) => t.tBodies[0].rows.length);  // a split list sorts as one
         const rows = tables.flatMap((t) => [...t.tBodies[0].rows]), vals = new Map(rows.map((r) => [r, (r.cells[ci]?.innerText || "").trim()]));
         const numeric = rows.filter((r) => num(vals.get(r)) != null).length > rows.length / 2;
-        const dir = th.dataset.dir === "asc" ? "desc" : th.dataset.dir === "desc" ? "asc" : numeric ? "desc" : "asc";
-        const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? -Infinity) : v!.toLowerCase(); };
+        // a column of places or seeds starts from 1 (`data-first`), with unknown ones last
+        const first = th.dataset.first || (numeric ? "desc" : "asc");
+        const dir = th.dataset.dir === "asc" ? "desc" : th.dataset.dir === "desc" ? "asc" : first;
+        const key = (r) => { const v = vals.get(r); return numeric ? (num(v) ?? (th.dataset.first === "asc" ? Infinity : -Infinity)) : v!.toLowerCase(); };
         rows.sort((a, b) => { const x = key(a), y = key(b); const c = numeric ? (x === y ? 0 : x < y ? -1 : 1) : String(x).localeCompare(String(y), undefined, { numeric: true }); return dir === "asc" ? c : -c; });
         let from = 0;
         tables.forEach((t, i) => {
