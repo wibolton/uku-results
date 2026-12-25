@@ -848,3 +848,27 @@ test("the Warwick title wakes a bear, and only there", async () => {
   assert.equal(await page.locator("#app h1 button").count(), 0);
   assert.deepEqual(page.problems, []);
 });
+
+test("a seeded event draws seed to finish, with movement only in that view", async () => {
+  const has = await openData("SELECT COUNT(*) n FROM pragma_table_info('standings') WHERE name = 'seed'");
+  if (!has.n) return;  // data file from before seedings
+  const { id, n } = await openData("SELECT tournament_id id, COUNT(seed) n FROM standings GROUP BY tournament_id HAVING n >= 8 AND n = COUNT(*) ORDER BY id DESC LIMIT 1");
+  const page = await open(main.url + `#/tournament/${id}`);
+  assert.equal(await page.locator(".standings .mv").count(), 0);
+  await page.locator(".st .seg button", { hasText: "Seeding" }).click();
+  assert.equal(await page.locator(".sd svg g").count(), n);
+  assert.equal(await page.locator(".sd li .mv").count(), n);
+  await page.locator(".sd li a").first().hover();  // a timeout here means the row moves out from under the pointer
+  if (await page.locator(".bk-svg").count()) {
+    assert.ok(await page.locator(".bk-svg.dim").count(), "bracket not traced");
+    await page.locator(".bk-svg .bk-team").first().hover();
+    assert.equal(await page.locator(".sd li.lit").count(), 1, "chart row not picked out from the bracket");
+    assert.equal(await page.locator(".standings tr.lit").count(), 1, "table row not picked out from the bracket");
+  }
+  await go(page, "#/fun");
+  await page.locator('.fun-lists [data-tab]', { hasText: "Beat the seeding" }).click();
+  assert.ok(await page.locator("#f-climbs tbody tr").count() > 0);
+  await page.locator('.fun-lists [data-tab]', { hasText: "Most underrated" }).click();
+  assert.match(await page.locator("#f-under tbody tr").first().locator("td.num").first().innerText(), /^\+\d+\.\d$/);
+  assert.deepEqual(page.problems, []);
+});

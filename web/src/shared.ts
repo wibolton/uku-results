@@ -254,7 +254,7 @@ export const tabbed = (title, key, panels, tool = "") => {
   const cur = Math.min(TAB[key] || 0, panels.length - 1);  // the tab picked last time, so changing a filter doesn't reset it
   return `<section class="tabs" data-key="${key}" aria-label="${title}">
     <div class="tablist" role="tablist">${panels.map((p, i) => `<button type="button" role="tab" data-tab="${i}" class="${i === cur ? "on" : ""}" aria-selected="${i === cur}">${p.tab}</button>`).join("")}</div>${tool}
-    ${panels.map((p, i) => `<div class="tab-panel" data-panel="${i}" role="tabpanel"${i === cur ? "" : " hidden"}>${p.note ? `<p class="note">${p.note}</p>` : '<p class="note" aria-hidden="true">&nbsp;</p>'}${p.body}</div>`).join("")}</section>`;
+    ${panels.map((p, i) => `<div class="tab-panel" data-panel="${i}" role="tabpanel"${i === cur ? "" : " hidden"}><p class="note">${p.note || "&nbsp;"}</p>${p.body}</div>`).join("")}</section>`;
 };
 /* Ranked lists show 20 per page with Previous / Next (see initPager). */
 const PER = 20;
@@ -270,6 +270,11 @@ export function bindTabs(shown: () => void = () => {}) {
     sec.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== btn.dataset.tab; });
     shown();
   }));
+  app.querySelectorAll<HTMLElement>(".tablist").forEach((list) => {  // an arrow at the edge while tabs are still out of sight
+    const hint = () => list.classList.toggle("more", list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
+    list.addEventListener("scroll", hint, { passive: true });
+    new ResizeObserver(hint).observe(list);
+  });
   app.querySelectorAll<HTMLElement>(".pager").forEach((el) => initPager(el));
 }
 /* Pages through a list, PER rows at a time. Table rows are all in the page and hidden or shown; a `lazy` list
