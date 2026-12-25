@@ -44,6 +44,16 @@ const hasSeeds = () => q("PRAGMA table_info(standings)").some((c) => c.name === 
 const climbs = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, t.id tid, t.name event, t.season, s.seed, s.rank, s.seed - s.rank up FROM standings s
   JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${and(f, "s.seed - s.rank >= 3")} ORDER BY up DESC, s.rank, t.year DESC, tm.name`, f.params);
 
+/* Single games won by the side with the higher seed number, the widest gap between the two first, then the winning margin.
+   Seeds are the ones each side carried into the game. Data files built before game seeds have none. */
+const MIN_GAP = 8;
+const hasGameSeeds = () => q("PRAGMA table_info(games)").some((c) => c.name === "home_seed");
+const shocks = (f: Filter) => q(`SELECT w.id aid, w.name a, l.id bid, l.name b, u.pf, u.pa, u.ws, u.ls, u.ws - u.ls gap, t.id tid, t.name event, t.season FROM (
+    SELECT tournament_id, home_team_id w, away_team_id l, home_score pf, away_score pa, home_seed ws, away_seed ls FROM games WHERE home_score > away_score
+    UNION ALL SELECT tournament_id, away_team_id, home_team_id, away_score, home_score, away_seed, home_seed FROM games WHERE away_score > home_score) u
+  JOIN tournaments t ON t.id = u.tournament_id JOIN teams w ON w.id = u.w JOIN teams l ON l.id = u.l
+  ${and(f, `u.ws - u.ls >= ${MIN_GAP}`)} ORDER BY gap DESC, u.pf - u.pa DESC, t.year DESC, t.name, w.name`, f.params);
+
 /* Teams that usually finish above their seed, over ten or more seeded entries. `gained` is the plain average of places gained. `adjusted`
    compares each entry with what is usual for a seed from the same tenth of its field, so a bottom seed gets no credit for having
    nowhere to go but up. The list is ordered by `adjusted`. */
@@ -175,6 +185,7 @@ export function fun({ query }) {
   let team = teams.find((t) => t.id === +query.team) || null;
   const f = filterSql(query);
   const upsets = seconds(f), risers = hasSeeds() ? climbs(f) : null, under = hasSeeds() ? underrated(f) : null;
+  const giants = hasGameSeeds() ? shocks(f) : null;
   const close = onePoint(f), perfect = unbeaten(f), nearly = secondPlaces(f);
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
@@ -187,11 +198,13 @@ export function fun({ query }) {
   ];
   if (risers) panels.push({ tab: "Beat the seeding", note: "Three places or more, at events with a recorded seeding.",
     body: `<div id="f-climbs">${orNone(risers, () => list(["Team", "Places up", "Seed", "Finish"], risers.map((r) => [`${who(r)}<span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span>`, `<span class="mv up">▲${r.up}</span>`, ordinal(r.seed), ordinal(r.rank)]), { head: "Tournament", cells: risers.map((r) => event(r.tid, r.event, r.season)) }))}</div>` });
+  if (giants) panels.push({ tab: "Biggest upsets", note: "Wins over a team seeded eight or more places higher, going by the seeds at the time of the game.",
+    body: `<div id="f-shocks">${orNone(giants, () => paged(giants, `<table class="rows board"><thead><tr><th>Result</th><th class="hide-s">Tournament</th><th class="n hide-s">Seeds</th><th class="n desc" data-dir="desc" aria-sort="descending">Gap</th><th class="n">Score</th></tr></thead><tbody>${giants.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="hide-s">${event(r.tid, r.event, r.season)}</td><td class="n num dim hide-s">${r.ws} v ${r.ls}</td><td class="n num">${r.gap}</td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` });
   if (under) panels.push({ tab: "Most underrated", note: "Teams that regularly finish higher than others with a similar seed.",
     body: `<div id="f-under">${orNone(under, () => list(["Team", `Adjusted ${explain(ADJUSTED_HELP)}`, "Avg. gained", "Tournaments"], under.map((r) => [who(r), signed(r.adjusted), signed(r.gained), r.entries]),
       { head: "Best climb", cells: under.map((r) => `<span class="mv up">▲${r.best.seed - r.best.rank}</span> ${L.t(r.best.tid, r.best.event, r.best.season)}<span class="t-sub under">${esc(r.best.season)}</span>`) }, 0, 1))}</div>` });
   // the most interesting first: the first one is what opens
-  const ORDER = ["Most underrated", "Beat the seeding", "Seconds beat firsts", "Unbeaten champions", "Always the bridesmaid", "One-point wins"];
+  const ORDER = ["Most underrated", "Beat the seeding", "Biggest upsets", "Seconds beat firsts", "Unbeaten champions", "Always the bridesmaid", "One-point wins"];
   panels.sort((a, b) => ORDER.indexOf(a.tab) - ORDER.indexOf(b.tab));
   app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1><p class="note"><a href="#/stats">Stats</a>: titles, wins and rivalries.</p></div>
     <section class="sec chain-sec" id="f-chain"><div><h2>Beat the champions</h2>
