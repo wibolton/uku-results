@@ -57,7 +57,7 @@ const shocks = (f: Filter) => q(`SELECT w.id aid, w.name a, l.id bid, l.name b, 
 /* The underdog's chance of winning, as a percentage, from the two seeds alone: a logistic curve in the difference of their
    square roots (so a place near the top counts for more), with a 4% floor. Fitted to the seeded games in the data. */
 const chance = (under: number, fav: number) => 4 + 92 / (1 + Math.exp(1.5 * (Math.sqrt(under) - Math.sqrt(fav))));
-const CHANCE_HELP = "The lower-seeded side’s usual chance of winning, going by the two seeds.";
+const CHANCE_HELP = "An estimate of how often a team with this seed beats one with that seed, based on all seeded games here. It looks only at the seeds, not the teams.";
 
 /* Teams that usually finish above their seed, over ten or more seeded entries. `gained` is the plain average of places gained. `adjusted`
    compares each entry with what is usual for a seed from the same tenth of its field, so a bottom seed gets no credit for having
