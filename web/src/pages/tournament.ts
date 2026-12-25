@@ -5,7 +5,7 @@ import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, 
 import { club, team } from "./clubs";
 import { enteredAs } from "../names";
 import { seedChart, trace as traceChart } from "../seeding";
-import { gameSeeds, playOrder } from "../seeds";
+import { playOrder, poolOrder } from "../order";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
 /* The gender / age group shared by more than half the teams; only teams that differ carry their own tag. */
 function sharedTags(teams, gk, ak) {
@@ -216,18 +216,25 @@ export function tournament({ parts }) {
     const lo = Math.min(a, b), hi = Math.max(a, b);
     return lo === 1 && hi === 2 ? "" : lo === 3 && hi === 4 ? "3rd place" : "";
   };
-  const seeds = gameSeeds(games, new Map(standings.filter((s) => s.seed != null).map((s) => [s.team_id, s.seed])));
-  // on the outer side of the name, held to it by a non-breaking space so it never wraps on its own
-  const seedTag = (g, t, side) => { const n = seeds.get(g)?.[t], tag = `<span class="g-seed" title="Seed ${n}">${n}</span>`; return n == null ? "" : side === "home" ? `${tag}&nbsp;` : `&nbsp;${tag}`; };
-  const gameRow = (g, knockout = false) => {
+  // team id -> the seed it carried into the game (data files built before these columns have none)
+  const seeds = new Map<any, any>(games.filter((g) => g.home_seed != null || g.away_seed != null).map((g) => [g, { [g.home_team_id]: g.home_seed, [g.away_team_id]: g.away_seed }]));
+  /* `matchup` names the two seeds under the time, for games outside a pool (a pool gives each team's seed once, in its table).
+     Either way the higher seed (lower number) goes on the left, as it goes on top in the bracket. */
+  const gameRow = (g, knockout = false, matchup = false) => {
     const has = g.home_score != null && g.away_score != null;
     const hw = has && g.home_score > g.away_score, aw = has && g.away_score > g.home_score;
     const tag = knockout && finalTag(g);
     const when = [String(g.day || "").replace(/^(\w{3})\w*day$/, "$1"), g.time].filter(Boolean).join(" ");
-    return `<tr${when || tag ? "" : ' class="no-when"'}><td class="when">${esc(when)}${tag ? ` <b class="gtag">${tag}</b>` : ""}</td>
-      <td class="h ${hw ? "win" : aw ? "lose" : ""}" data-team="${g.home_team_id ?? ""}">${seedTag(g, g.home_team_id, "home")}${g.hn ? teamLink(g.home_team_id, g.hn, g.hg, g.ha) : "?"}</td>
-      <td class="sc">${has ? `${g.home_score}–${g.away_score}` : '<span class="dim">v</span>'}</td>
-      <td class="a ${aw ? "win" : hw ? "lose" : ""}" data-team="${g.away_team_id ?? ""}">${g.an ? teamLink(g.away_team_id, g.an, g.ag, g.aa) : "?"}${seedTag(g, g.away_team_id, "away")}</td></tr>`;
+    const flip = g.home_seed != null && g.away_seed != null && g.away_seed < g.home_seed;
+    const home = { id: g.home_team_id, name: g.hn, g: g.hg, a: g.ha, won: hw, lost: aw, score: g.home_score, seed: g.home_seed };
+    const away = { id: g.away_team_id, name: g.an, g: g.ag, a: g.aa, won: aw, lost: hw, score: g.away_score, seed: g.away_seed };
+    const [l, r] = flip ? [away, home] : [home, away];
+    const vs = matchup && l.seed != null && r.seed != null ? `<span class="g-seeds">Seeds ${l.seed} v ${r.seed}</span>` : "";
+    const side = (t, cls) => `<td class="${cls} ${t.won ? "win" : t.lost ? "lose" : ""}" data-team="${t.id ?? ""}">${t.name ? teamLink(t.id, t.name, t.g, t.a) : "?"}</td>`;
+    return `<tr${when || tag || vs ? "" : ' class="no-when"'}><td class="when">${esc(when)}${tag ? ` <b class="gtag">${tag}</b>` : ""}${vs}</td>
+      ${side(l, "h")}
+      <td class="sc">${has ? `${l.score}–${r.score}` : '<span class="dim">v</span>'}</td>
+      ${side(r, "a")}</tr>`;
   };
   /* Pool cross-table: one row per team, scores from that team's point of view, shaded by margin. */
   const crossTable = (gs, order) => {
@@ -254,14 +261,14 @@ export function tournament({ parts }) {
       }).join("")}</tr>`).join("")}</tbody></table></div>`;
     return groups.map(grid).join("");
   };
-  /* Pools: one card per pool, from the game code (e.g. "A3vA5" is pool A). Teams ranked by wins, then goal difference. */
+  /* Pools: one card per pool, from the game code (e.g. "A3vA5" is pool A). Teams ranked by wins, ties split as in `poolOrder`. */
   const poolOf = (g) => { const m = /^([A-Za-z]+)\d/.exec(g.game_code || ""); return m ? m[1].toUpperCase() : null; };
   const poolsSection = (gs) => {
     const groups: Record<string, any> = {}, other: any[] = [];
     for (const g of gs) { const p = poolOf(g); if (p) (groups[p] ||= []).push(g); else other.push(g); }
     const letters = Object.keys(groups).sort();
-    const plain = (list) => `<table class="games"><tbody>${list.map((g) => gameRow(g)).join("")}</tbody></table>`;
-    if (!letters.length) return `<section class="sec" id="s-pools"><h2>Pool games</h2>${plain(gs)}</section>`;
+    const plain = (list, matchup = false) => `<table class="games"><tbody>${list.map((g) => gameRow(g, false, matchup)).join("")}</tbody></table>`;
+    if (!letters.length) return `<section class="sec" id="s-pools"><h2>Pool games</h2>${plain(gs, true)}</section>`;
     const cards = letters.map((p) => {
       const pg = groups[p], rec: Record<string, any> = {};
       const side = (id, name, club, gender, age, pf, pa) => {
@@ -275,13 +282,16 @@ export function tournament({ parts }) {
         side(g.home_team_id, g.hn, g.hc, g.hg, g.ha, g.home_score, g.away_score);
         side(g.away_team_id, g.an, g.ac, g.ag, g.aa, g.away_score, g.home_score);
       }
-      const order = Object.values(rec).sort((a, b) => b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || (a.name || "").localeCompare(b.name || ""));
+      // teams nothing separates go by the seed they came in with, then name
+      const entry = (t) => { const g = pg.find((x) => seeds.get(x)?.[t] != null); return g ? seeds.get(g)![t] : 999; };
+      const order = poolOrder(pg, Object.values(rec).map((r) => r.id), (a, b) => entry(a) - entry(b) || (rec[a].name || "").localeCompare(rec[b].name || "")).map((id) => rec[id]);
       const played = pg.filter((g) => g.home_score != null && g.away_score != null).length;
-      const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Team</th><th class="n">${order.some((r) => r.d) ? "W–D–L" : "W–L"}</th><th class="n hide-s">Goals</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr data-team="${r.id}"><td class="n rank">${i + 1}</td><td class="main">${teamLink(r.id, r.name, r.gender, r.age)}</td><td class="n num">${order.some((x) => x.d) ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="n num dim hide-s">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
+      const seeded = order.some((r) => entry(r.id) !== 999);
+      const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Team</th>${seeded ? '<th class="n">Seed</th>' : ""}<th class="n">${order.some((r) => r.d) ? "W–D–L" : "W–L"}</th><th class="n hide-s">Goals</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr data-team="${r.id}"><td class="n rank">${i + 1}</td><td class="main">${teamLink(r.id, r.name, r.gender, r.age)}</td>${seeded ? `<td class="n num dim">${entry(r.id) === 999 ? "–" : entry(r.id)}</td>` : ""}<td class="n num">${order.some((x) => x.d) ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="n num dim hide-s">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
       const grid = crossTable(pg, order.map((r) => r.id));
       return `<div class="pool"><h3>Pool ${esc(p)}${played < pg.length ? ` <small>${played} of ${pg.length} games have scores</small>` : ""}</h3>${table}<div class="folds">${grid ? tableToggle(grid, "Score grid") : ""}${tableToggle(plain(pg), plural(pg.length, "game"))}</div></div>`;
     }).join("");
-    return `<section class="sec" id="s-pools"><h2>Pools</h2><div class="pools">${cards}</div>${other.length ? plain(other) : ""}<p class="note">Pools are ordered by wins, then goal difference.</p></section>`;
+    return `<section class="sec" id="s-pools"><h2>Pools</h2><div class="pools">${cards}</div>${other.length ? plain(other, true) : ""}<p class="note">Pools are ordered by wins (a draw is not a win). Level teams are split by the games between them, then by games against common opponents.</p></section>`;
   };
   /* Knockout games: a left-to-right bracket (built from the teams' paths through the games) with a list view alongside.
      If the games don't form a sensible bracket it falls back to the list, grouped by day. */
@@ -289,7 +299,7 @@ export function tournament({ parts }) {
     // List view: best-ranked games first (the 1v2 final on top, then 3v4, 5v6...), then by time within the same level.
     const rk = (g) => [rankOf[g.home_team_id] || 999, rankOf[g.away_team_id] || 999];
     const listed = [...gs].sort((a, b) => { const x = rk(a), y = rk(b); return Math.min(...x) - Math.min(...y) || x[0] + x[1] - y[0] - y[1] || (a.day || "").localeCompare(b.day || "") || (a.time || "").localeCompare(b.time || "") || a.id - b.id; });
-    const body = `<table class="games"><tbody>${listed.map((g) => gameRow(g, true)).join("")}</tbody></table>`;
+    const body = `<table class="games"><tbody>${listed.map((g) => gameRow(g, true, true)).join("")}</tbody></table>`;
     const chart = bracketForest(gs, rankOf, seeds);
     if (!chart) return `<section class="sec" id="s-bracket"><h2>Knockout games</h2>${body}</section>`;
     return `<section class="sec" id="s-bracket"><div class="kb" data-view="bracket"><div class="sec-h"><h2>Bracket</h2><div class="seg kb-tools" role="group" aria-label="Show knockout games as"><button type="button" class="on" aria-pressed="true" onclick="setKbView(this,'bracket')">Bracket</button><button type="button" aria-pressed="false" onclick="setKbView(this,'list')">List</button></div></div>
@@ -314,7 +324,7 @@ export function tournament({ parts }) {
     if (/pool/i.test(stage)) return { o: 2, nav: ["s-pools", "Pools"], html: poolsSection(gs) };
     if (/bracket|knock|playoff|final/i.test(stage)) return { o: 1, nav: ["s-bracket", "Bracket"], html: knockoutSection(stage, gs) };
     const name = stage === "other" ? "Games" : cap(stage);
-    return { o: 3, nav: ["s-games", name], html: `<section class="sec" id="s-games"><h2>${esc(name)}</h2><table class="games"><tbody>${gs.map((g) => gameRow(g)).join("")}</tbody></table></section>` };
+    return { o: 3, nav: ["s-games", name], html: `<section class="sec" id="s-games"><h2>${esc(name)}</h2><table class="games"><tbody>${gs.map((g) => gameRow(g, false, true)).join("")}</tbody></table></section>` };
   }).sort((a, b) => a.o - b.o);
   const rel = relatedEvents(t), short = esc(noSplit(bareName(t.name, t.season)));
   const sib = rel.siblings.length ? `<section class="sec"><h2>Also in ${esc(t.season)}</h2><p class="sibs">${rel.siblings.map((x) => `<a class="mark ${divClass(x.gender)}" href="#/tournament/${x.id}">${esc(noSplit(bareName(x.name, x.season)))}</a>`).join("")}</p></section>` : "";
