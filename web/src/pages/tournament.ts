@@ -148,8 +148,6 @@ function bracketForest(gs, rankOf) {
     if (cs.length) tree.col = Math.min(Dmax, Math.max(...cs) + 1);
   }
   for (const n of nodes) { n.x = colX(n.col); n.top = n.y + TOP; }
-  // the higher seed (lower rank number) is drawn on top: flip a game when its away team outranks its home team
-  const flipped = (g) => { const a = rankOf[g.home_team_id], b = rankOf[g.away_team_id]; return !!a && !!b && b < a; };
   const rowY = (n, t) => n.top + (t === (flipped(n.g) ? n.g.away_team_id : n.g.home_team_id) ? BH * 0.25 : BH * 0.75);
 
   const tagFor = (n) => {
@@ -173,6 +171,9 @@ function bracketForest(gs, rankOf) {
       pos.set(hw ? h : a, Math.min(x, y)); pos.set(hw ? a : h, Math.max(x, y));
     } else { pos.delete(h); pos.delete(a); }
   }
+
+  // The higher seed (lower number, as shown beside the team) is drawn on top: a game is flipped when its away team has the lower number.
+  const flipped = (g) => { const s = seedsOf.get(g) || {}, a = s[g.home_team_id], b = s[g.away_team_id]; return a != null && b != null && b < a; };
 
   // Lines: solid for a winner, dotted for a loser (see `carried`).
   let wins = "", boxes = "";
