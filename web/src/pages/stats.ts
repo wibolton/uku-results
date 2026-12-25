@@ -136,7 +136,7 @@ export function stats({ query }) {
 
   const unitSwitch = `<div class="unit"><div class="seg" role="group" aria-label="Rank clubs or teams">${[["", "Clubs"], ["team", "Teams"]].map(([v, t]) => `<button type="button" data-seg="by" data-v="${v}" class="${(query.by || "") === v ? "on" : ""}" aria-pressed="${(query.by || "") === v}">${t}</button>`).join("")}</div></div>`;
 
-  app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">All-time leaderboards. Filter to any season, division or surface.</p><p class="note"><a href="#/fun">Fun stats</a>: beat the champions and one-point wins.</p></div><div class="foldable">${filterBar(query, { extra: ctypeSelect(query), extraKeys: [CTYPE_KEY], seasonRange: true })}</div>
+  app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">All-time leaderboards. Filter to any season, division or surface.</p><p class="note"><a href="#/fun">Fun stats</a>: underrated teams, upsets and more.</p></div><div class="foldable">${filterBar(query, { extra: ctypeSelect(query), extraKeys: [CTYPE_KEY], seasonRange: true })}</div>
     ${tabbed("Leaderboards", "leaderboards", panels, unitSwitch)}`;
   const fillRivals = () => {
     const box = app.querySelector<HTMLElement>(".tab-panel:not([hidden]) .lazy");
