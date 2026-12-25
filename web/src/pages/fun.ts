@@ -44,7 +44,7 @@ const hasSeeds = () => q("PRAGMA table_info(standings)").some((c) => c.name === 
 const climbs = (f: Filter) => q(`SELECT tm.id, tm.name, tm.gender, tm.age_category, t.id tid, t.name event, t.season, s.seed, s.rank, s.seed - s.rank up FROM standings s
   JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id ${and(f, "s.seed - s.rank >= 3")} ORDER BY up DESC, s.rank, t.year DESC, tm.name`, f.params);
 
-/* Single games won by the side with the higher seed number, the widest gap between the two first, then the winning margin.
+/* Single games won by the side with the higher seed number, eight or more apart, the widest gap between the two first, then the winning margin.
    Seeds are the ones each side carried into the game. Data files built before game seeds have none. */
 const MIN_GAP = 8;
 const hasGameSeeds = () => q("PRAGMA table_info(games)").some((c) => c.name === "home_seed");
@@ -190,7 +190,8 @@ export function fun({ query }) {
   let team = teams.find((t) => t.id === +query.team) || null;
   const f = filterSql(query);
   const upsets = seconds(f), risers = hasSeeds() ? climbs(f) : null, under = hasSeeds() ? underrated(f) : null;
-  const giants = hasGameSeeds() ? shocks(f) : null;
+  // least likely first, then by winning margin
+  const giants = hasGameSeeds() ? shocks(f).sort((a, b) => chance(a.ws, a.ls) - chance(b.ws, b.ls) || (b.pf - b.pa) - (a.pf - a.pa)) : null;
   const close = onePoint(f), perfect = unbeaten(f), nearly = secondPlaces(f);
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
@@ -203,8 +204,8 @@ export function fun({ query }) {
   ];
   if (risers) panels.push({ tab: "Beat the seeding", note: "Three places or more, at events with a recorded seeding.",
     body: `<div id="f-climbs">${orNone(risers, () => list(["Team", "Places up", "Seed", "Finish"], risers.map((r) => [`${who(r)}<span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span>`, `<span class="mv up">▲${r.up}</span>`, ordinal(r.seed), ordinal(r.rank)]), { head: "Tournament", cells: risers.map((r) => event(r.tid, r.event, r.season)) }))}</div>` });
-  if (giants) panels.push({ tab: "Biggest upsets", note: "Wins over a team seeded eight or more places higher, going by the seeds at the time of the game.",
-    body: `<div id="f-shocks">${orNone(giants, () => paged(giants, `<table class="rows board"><thead><tr><th>Result</th><th class="hide-s">Tournament</th><th class="n hide-s">Seeds</th><th class="n desc" data-dir="desc" aria-sort="descending">Gap</th><th class="n" data-first="asc">Chance ${explain(CHANCE_HELP)}</th><th class="n">Score</th></tr></thead><tbody>${giants.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under only-s">Seeds ${r.ws} v ${r.ls}</span><span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="hide-s">${event(r.tid, r.event, r.season)}</td><td class="n num dim hide-s">${r.ws} v ${r.ls}</td><td class="n num">${r.gap}</td><td class="n num dim">${chance(r.ws, r.ls).toFixed(1)}%</td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` });
+  if (giants) panels.push({ tab: "Biggest upsets", note: "Wins over a team seeded eight or more places higher, going by the seeds at the time of the game. Least likely first.",
+    body: `<div id="f-shocks">${orNone(giants, () => paged(giants, `<table class="rows board"><thead><tr><th>Result</th><th class="hide-s">Tournament</th><th class="n hide-s">Seeds</th><th class="n asc" data-first="asc" data-dir="asc" aria-sort="ascending">Chance ${explain(CHANCE_HELP)}</th><th class="n">Gap</th><th class="n">Score</th></tr></thead><tbody>${giants.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under only-s">Seeds ${r.ws} v ${r.ls}</span><span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="hide-s">${event(r.tid, r.event, r.season)}</td><td class="n num dim hide-s">${r.ws} v ${r.ls}</td><td class="n num">${chance(r.ws, r.ls).toFixed(1)}%</td><td class="n num dim">${r.gap}</td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` });
   if (under) panels.push({ tab: "Most underrated", note: "Teams that regularly finish higher than others with a similar seed.",
     body: `<div id="f-under">${orNone(under, () => list(["Team", `Adjusted ${explain(ADJUSTED_HELP)}`, "Avg. gained", "Tournaments"], under.map((r) => [who(r), signed(r.adjusted), signed(r.gained), r.entries]),
       { head: "Best climb", cells: under.map((r) => `<span class="mv up">▲${r.best.seed - r.best.rank}</span> ${L.t(r.best.tid, r.best.event, r.best.season)}<span class="t-sub under">${esc(r.best.season)}</span>`) }, 0, 1))}</div>` });
