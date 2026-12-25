@@ -33,7 +33,7 @@ export function clubs({ query }) {
   };
   const why = (r) => { const w = query.q ? matchedNames(r.id, r.name, query.q) : ""; return w ? `<span class="t-sub under">${w}</span>` : ""; };
   const steps = (list) => [["", "Any"], ...list.map((n) => [String(n), `${n} or more`])];
-  app.innerHTML = `<div class="pagehead"><h1>Clubs</h1><p class="sub">${plural(rows.length, "club")}. Choose a column heading to re-order. Every figure follows the filters.</p></div>
+  app.innerHTML = `<div class="pagehead"><h1>Clubs</h1><p class="sub">${plural(rows.length, "club")}</p></div>
     ${filterBar(query, { only: SCOPE, search: "Club name", extra: ctypeSelect(query) + filterSelect("min", "Games played", steps([10, 25, 50, 100]), query.min) + filterSelect("minev", "Events entered", steps([2, 5, 10, 20, 50]), query.minev),
       extraKeys: [CTYPE_KEY, ["min", (v) => `${v}+ games`], ["minev", (v) => `${v}+ events`]] })}
     ${rows.length ? `<div class="reveal" data-step="50"><table class="rows"><thead><tr>${th("Club", "name", "")}<th class="hide-m">Type</th>${th("Titles", "titles")}${th("Events", "events")}${th("Games", "games", "n hide-s")}${th("Win %", "win", "n", "Win % is shown from 10 recorded games. Clubs with fewer are ranked below the rest.")}${th("GD", "gd", "n hide-s")}</tr></thead><tbody>

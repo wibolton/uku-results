@@ -262,7 +262,7 @@ export function tournament({ parts }) {
         const gm = cell[r + ">" + c]; if (!gm) return "<td></td>";
         return `<td style="background:${shade(gm[0][0], gm[0][1])}" title="${esc(names.get(r))} ${gm.map((x) => x.join("–")).join(", ")} ${esc(names.get(c))}">${gm.map((x) => x.join("–")).join(", ")}</td>`;
       }).join("")}</tr>`).join("")}</tbody></table></div>`;
-    return groups.map(grid).join("") + '<p class="note">Read across: a row is that team\'s scores, green where it won.</p>';
+    return groups.map(grid).join("");
   };
   /* Pools: one card per pool, from the game code (e.g. "A3vA5" is pool A). Teams ranked by wins, then goal difference. */
   const poolOf = (g) => { const m = /^([A-Za-z]+)\d/.exec(g.game_code || ""); return m ? m[1].toUpperCase() : null; };

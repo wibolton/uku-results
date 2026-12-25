@@ -1,6 +1,6 @@
 /* UK Ultimate Results: visual system.
    One device: the slash (--slant), from the logo. Colour always means something: lime = winning / you are here,
-   blue / orange / teal = Open / Women / Mixed, gold / silver / bronze = placing, navy = structure.
+   sea blue / orange / violet = Open / Women / Mixed, gold / silver / bronze = placing, navy = structure.
    Breakpoints: 640px (phone layout, bottom bar) and 1000px (two columns). */
 
 @font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); }
@@ -19,7 +19,8 @@
   --paper-2: #eff1ea;     /* controls, hover */
   --rule: #dfe2dc;
   --lime: #c8f03a;
-  --open: #2563eb; --women: #d9560b; --mixed: #0d8a6a;
+  --open: #00869e; --women: #c2620e; --mixed: #6d45c4;
+  --focus: #2563eb;       /* focus rings and hover chevrons; not a division */
   --gold: #efbd2f; --silver: #b3bccb; --bronze: #cf8d57;
   --lost: #c3cae0;        /* lost part of a record bar, quiet bars */
   --drawn: #8790ab;
@@ -42,7 +43,7 @@ a:hover { text-decoration-color: currentColor; }
 h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.05; margin: 0; text-wrap: balance; }
 h2 { font-size: 26px; }
 h3 { font-size: 20px; }
-:focus-visible { outline: 2px solid var(--open); outline-offset: 2px; border-radius: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .top :focus-visible, .head :focus-visible { outline-color: var(--lime); }
 main:focus, section:focus { outline: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -319,7 +320,7 @@ th.sorted a::after, th.desc::after { content: " ↓"; } th.asc::after, th.sorted
 .mbar .g { background: var(--gold); } .mbar .s { background: var(--silver); } .mbar .b { background: var(--bronze); }
 .medals-t .mbar { height: 5px; margin-top: 5px; }
 .medals-t th { padding-left: 4px; padding-right: 4px; } .medals-t th:first-child { padding-left: 0; } .medals-t th:last-child { padding-right: 4px; } .medals-t td.n { padding-left: 4px; padding-right: 8px; width: 48px; }
-.key i { display: inline-block; width: 12px; height: 8px; margin: 0 6px 0 16px; } .key i:first-child { margin-left: 0; }
+.key i { display: inline-block; width: 12px; height: 8px; margin: 0 6px 0 16px; } .key i:first-child { margin-left: 0; } .key i.ln { height: 2px; vertical-align: middle; background: var(--navy); } .key i.ev { background: #c3cae0; }
 .bar-c { width: 38%; vertical-align: middle; } .bar-c .wl { width: 100%; height: 8px; margin: 0; vertical-align: middle; }
 .board .bar-c .rbar, .board .bar-c .mbar { display: flex; }
 
@@ -378,7 +379,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .du-k { grid-row: 1; align-self: start; color: var(--muted); font: 600 17px/1.3 var(--display); font-variant-numeric: tabular-nums; }
 .du-k ~ .du-n, .du-k ~ .du-b { grid-column: 2; } .du-k ~ .du-r { grid-column: 3; } .du-k ~ .du-a { grid-column: 4; }
 .du-a.chev { min-width: 16px; padding-right: 3px; }
-.duel > summary:hover .chev { color: var(--open); }
+.duel > summary:hover .chev { color: var(--focus); }
 .v { font-style: normal; font-weight: 400; color: var(--muted); }
 .pairs { margin: 10px 0 4px; padding-left: 16px; border-left: 4px solid var(--paper-2); } .pairs .duel:last-child { border-bottom: 0; } .pairs .du-n { font-weight: 500; font-size: 14px; }
 
@@ -417,7 +418,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .bk-svg .bk-team { cursor: pointer; } .bk-svg .bk-team rect { fill: transparent; }
 .bk-svg .bk-team text.bk-seed { font-size: 11px; font-weight: 400; fill: var(--muted); }
 .bk-svg .bk-team.win text { font-weight: 700; } .bk-svg .bk-team.lose text { fill: var(--muted); }
-.bk-svg .bk-team:focus-visible { outline: none; } .bk-svg .bk-team:focus-visible rect { stroke: var(--open); stroke-width: 2; }
+.bk-svg .bk-team:focus-visible { outline: none; } .bk-svg .bk-team:focus-visible rect { stroke: var(--focus); stroke-width: 2; }
 .bk-svg .bk-round { font: 700 17px var(--display); } .bk-svg .bk-tag { font-weight: 600; font-size: 12px; }
 .bk-svg .bk-champ rect { fill: var(--lime); } .bk-svg .bk-champ text { fill: var(--navy); }
 .bk-svg .bk-champ-l { font-size: 12px; } .bk-svg .bk-champ-n { font: 700 19px var(--display); }
@@ -471,7 +472,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .pick-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; scroll-margin: var(--bar-h) 0 80px; }
 .pick-head span { color: var(--muted); font-size: 14px; }
 .pick-head .btn-s { margin-left: auto; border: 0; cursor: pointer; font-family: inherit; }
-.chart [tabindex]:focus-visible { outline: 2px solid var(--open); outline-offset: -2px; }
+.chart [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 #chart-tip { position: fixed; z-index: 50; pointer-events: none; background: var(--navy); color: #fff; padding: 8px 12px; border-radius: 4px; font-size: 13px; line-height: 1.4; max-width: 300px; display: flex; flex-direction: column; }
 #chart-tip span { color: var(--on-navy); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 2px; font-size: 13px; } .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }

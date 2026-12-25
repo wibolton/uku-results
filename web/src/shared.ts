@@ -105,7 +105,7 @@ export function seasonTimeline(rowsAsc) {
       tip: [s, r.g ? `${pct(r.w / r.g)} wins (${r.w}–${r.l})` : "No game scores recorded", r.g ? `${r.g} game${r.g === 1 ? "" : "s"}` : "", `${r.events} event${r.events === 1 ? "" : "s"} entered`, medalTxt] };
   });
   return winLineChart(items, { sw: slotWidth(items.length), h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals. Pick a season to list its results." })
-    + `<p class="note">Line: win % each season. Bars: events entered. Gaps are seasons with no game scores. Pick a season to see its results.</p><div class="pick" aria-live="polite" hidden></div>`;
+    + `<p class="note key"><i class="ln"></i>Win %<i class="ev"></i>Events</p><div class="pick" aria-live="polite" hidden></div>`;
 }
 /* Picking a season on the timeline lists its results under the chart, best finish first, so the chart stays in view.
    Picking it again closes the list. The choice is kept with the history entry, so Back returns to it. */
@@ -174,7 +174,7 @@ export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = 
   const table = `<table class="rows"><thead><tr><th class="n rank"><a href="${qhref2({ sort: "", dir: "" })}" title="Back to the default order">#</a></th>${th("Club", "name", "", "Sort by club name")}${th("Win %", "win", "n", `Sort by Win %. Only clubs with ${minGames} or more recorded games are listed.`)}${th("W–L", "w", "n", "Sort by wins")}${th("GD", "gd", "n", "Sort by goal difference")}${th("GD / game", "gpg", "n hide-m", "Sort by goal difference per game")}${th("Goals", "pf", "n hide-m", "Sort by goals scored")}${th("Games", "g", "n hide-s", "Sort by games played")}${th("1st", "medals", "n hide-s", "Sort by first, then second, then third places")}${th("2nd", "silver", "n hide-s", "Sort by second places")}${th("3rd", "bronze", "n hide-s", "Sort by third places")}</tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${L.club(r.id, r.name)}</td>${winCell(r.win)}<td class="n num">${r.w}–${r.l}</td><td class="n num">${gd(r.gd)}</td>
       <td class="n num dim hide-m">${(r.gd > 0 ? "+" : r.gd < 0 ? "\u2212" : "") + Math.abs(r.gd / r.g).toFixed(1)}</td><td class="n num dim hide-m">${r.pf}–${r.pa}</td><td class="n num dim hide-s">${r.g}</td>${med(r.gold, "medal g").replace('class="', 'class="hide-s ')}${med(r.silver, "medal s").replace('class="', 'class="hide-s ')}${med(r.bronze, "medal b").replace('class="', 'class="hide-s ')}</tr>`).join("")}</tbody></table>`;
-  return collapse(table, rows.length, 15) + `<p class="note">${minGames}+ games. Games between two teams of the same club are left out. Medals include events with standings only. GD is goals scored minus goals conceded. Draws count as not won in win %.</p>`;
+  return collapse(table, rows.length, 15) + `<p class="note">${minGames}+ games. Games within a club are left out.</p>`;
 }
 
 /* Tournament history for a club (teams: true adds the team) or a single team: place first, then the event. */
@@ -254,7 +254,7 @@ export const tabbed = (title, key, panels, tool = "") => {
   const cur = Math.min(TAB[key] || 0, panels.length - 1);  // the tab picked last time, so changing a filter doesn't reset it
   return `<section class="tabs" data-key="${key}" aria-label="${title}">
     <div class="tablist" role="tablist">${panels.map((p, i) => `<button type="button" role="tab" data-tab="${i}" class="${i === cur ? "on" : ""}" aria-selected="${i === cur}">${p.tab}</button>`).join("")}</div>${tool}
-    ${panels.map((p, i) => `<div class="tab-panel" data-panel="${i}" role="tabpanel"${i === cur ? "" : " hidden"}>${p.note ? `<p class="note">${p.note}</p>` : ""}${p.body}</div>`).join("")}</section>`;
+    ${panels.map((p, i) => `<div class="tab-panel" data-panel="${i}" role="tabpanel"${i === cur ? "" : " hidden"}>${p.note ? `<p class="note">${p.note}</p>` : '<p class="note" aria-hidden="true">&nbsp;</p>'}${p.body}</div>`).join("")}</section>`;
 };
 /* Ranked lists show 20 per page with Previous / Next (see initPager). */
 const PER = 20;

@@ -111,7 +111,7 @@ function matching(teams, text: string) {
 /* Beside the search: the chosen team's club and division, as team names alone are often shared. */
 const tagOf = (t) => `<small>${esc(t.club_name)}</small> ${sect(t.gender, t.age_category)}`;
 function chainHtml(team: any) {
-  if (!team) return `<p class="note">Type your team’s name to see its route to the national champions.</p>`;
+  if (!team) return "";
   const div = divisionOf(team), champ = champion(div);
   if (!champ) return `<p class="note">There are no recorded ${div.label} national champions to chase.</p>`;
   const title = `the ${champ.season} ${div.label} national champions`;
@@ -134,13 +134,13 @@ export function fun({ query }) {
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
   const panels = [
-    { tab: "Unbeaten champions", note: "Titles won without dropping a game, with at least six games played.",
+    { tab: "Unbeaten champions", note: "At least six games.",
       body: `<div id="f-unbeaten">${orNone(perfect, () => list(["Team", "Titles"], perfect.map((r) => [who(r) + drill("Show titles", "titles", r.id), r.n])))}</div>` },
-    { tab: "Always the bridesmaid", note: "Second places, the most first.",
+    { tab: "Always the bridesmaid",
       body: `<div id="f-nearly">${orNone(nearly, () => list(["Team", "Silver medals"], nearly.map((r) => [who(r) + drill("Show tournaments", "seconds", r.id), r.n])))}</div>` },
-    { tab: "One-point wins", note: "Games won by a single point.",
+    { tab: "One-point wins",
       body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l])))}</div>` },
-    { tab: "Seconds beat firsts", note: "Wins by a club’s second team over its first, biggest first.",
+    { tab: "Seconds beat firsts",
       body: `<div id="f-seconds">${orNone(upsets, () => paged(upsets, `<table class="rows"><thead><tr><th>Result</th><th class="n">Score</th></tr></thead><tbody>${upsets.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` },
   ];
   app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1></div>

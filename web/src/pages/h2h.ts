@@ -71,6 +71,6 @@ export function h2h({ parts }) {
   })
     + (n ? board + `<div class="h2h-hl">${cards}</div>` : emptyState("These teams have no scored games against each other in the archive.", [[A.name, `#/team/${a}`], [B.name, `#/team/${b}`]]))
     + (n ? `<div class="${timeline ? "split wide-main" : ""}"><section class="sec"><h2>Meetings</h2><table class="rows"><thead><tr><th><span class="sr">Result</span></th><th class="n">Score</th><th>Tournament</th><th class="hide-s">Season</th><th class="hide-s">Stage</th></tr></thead><tbody>${rows}</tbody></table></section>
-      ${timeline ? `<section class="sec"><h2>Winning margins</h2><p class="note key"><i class="w"></i>${esc(A.name)}<i class="b"></i>${esc(B.name)}</p>${timeline}<p class="note">Oldest to latest.</p></section>` : ""}</div>` : "");
+      ${timeline ? `<section class="sec"><h2>Winning margins</h2><p class="note key"><i class="w"></i>${esc(A.name)}<i class="b"></i>${esc(B.name)}</p>${timeline}</section>` : ""}</div>` : "");
   app.querySelector<HTMLElement>("#h2h-opp")?.addEventListener("change", (e) => { location.hash = `#/h2h/${a}/${(e.target as HTMLSelectElement).value}`; });
 }

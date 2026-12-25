@@ -123,7 +123,7 @@ export function series({ parts, query }) {
     return `<tr><td class="main"><span class="mark ${divClass(s.events[0].gender)}"><a href="${seriesHref(s)}">${esc(noSplit(s.name))}</a></span>${latest ? `<span class="t-sub only-s">${esc(latest.season)} · Won by <b>${esc(latest.champ)}</b></span>` : ""}</td>
       <td class="hide-s">${latest ? `${L.teamPage(latest.champ_team, latest.champ)} <span class="dim">${esc(latest.season)}</span>` : '<span class="dim">–</span>'}</td><td class="hide-s">${most(years)}</td><td class="n num">${seasonsIn(s).length}</td></tr>`;
   }).join("")}</tbody></table>`;
-  app.innerHTML = `<div class="pagehead with-tool"><div><h1>Tournaments</h1><p class="sub">${plural(list.length, "event")} held in more than one season, with every year’s winner. One-off events are listed by season.</p></div>${browseSwitch("series", query)}</div>${filterBar(query, { only: SCOPE, search: "Event name" })}
+  app.innerHTML = `<div class="pagehead with-tool"><div><h1>Tournaments</h1><p class="sub">${plural(list.length, "event")}</p></div>${browseSwitch("series", query)}</div>${filterBar(query, { only: SCOPE, search: "Event name" })}
     ${list.length ? [...groups].map(([g, rows], i) => `<details class="season-group"${openAll || i < 1 ? " open" : ""}><summary><h2>${esc(g)}</h2><span>${plural(rows.length, "event")}</span></summary>${table(rows)}</details>`).join("") : noMatches("events")}`;
   bindFilters();
 }
@@ -161,5 +161,5 @@ function seriesPage(slug) {
     + lower.map((t) => `<section class="sec"><h2>${esc(t)} winners</h2>${winnersRoll(winnersByYear(s, t), undefined, seasons)}</section>`).join("")
     + links("Other divisions", others.filter((x) => strip(x, DIVISION_WORD) === strip(s, DIVISION_WORD)))
     + (hasPlace ? links(regional ? "Other regions" : latest.tournament_type === "Tour" ? "Other tours" : "Other venues", others.filter((x) => strip(x, PLACE_PART) === strip(s, PLACE_PART)),
-      regional ? '<p class="note">Regional areas have changed over the years, so each one is listed separately.</p>' : "") : "");
+      "") : "");
 }

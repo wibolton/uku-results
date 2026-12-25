@@ -122,21 +122,20 @@ export function stats({ query }) {
     ...r, ...one(byTeam ? "SELECT name, gender tg, age_category ta FROM teams WHERE id = ?" : "SELECT name FROM clubs WHERE id = ?", [r.id]),
   }));
   const panels = [
-    { tab: "Titles", note: "First places, counted for each separate event or division tier.<span class=\"hide-s\"> Bars show first, second and third places.</span>",
+    { tab: "Titles", note: "Counted for each event and division tier.",
       body: board(titles, medalBar, [["1st", (r) => r.gold], ["2nd", (r) => r.silver || "–", "hide-s"], ["3rd", (r) => r.bronze || "–", "hide-s"], ["Top 3", (r) => r.podium], ["Entries", (r) => r.apps]]) },
-    { tab: "Wins", note: "Games won.<span class=\"hide-s\"> The bar shows wins as a share of games played.</span>",
-      body: board(most, (r) => recordBar(withDraws(r), { max: maxG }), [["Wins", (r) => r.w], ["W–L", (r) => `${r.w}–${r.l}`], ["Win %", (r) => pct(r.w / r.g)]]) },
+    { tab: "Wins",       body: board(most, (r) => recordBar(withDraws(r), { max: maxG }), [["Wins", (r) => r.w], ["W–L", (r) => `${r.w}–${r.l}`], ["Win %", (r) => pct(r.w / r.g)]]) },
     { tab: "Win rate", note: `${unit}s with 20 or more recorded games.`,
       body: board(winpct, (r) => `<span class="wl"><i style="width:${(r.w / r.g) * 100}%"></i></span>`, [["Win %", (r) => pct(r.w / r.g)], ["W–L", (r) => `${r.w}–${r.l}`], ["Games", (r) => r.g, "hide-s"], ["GD", (r) => gd(r.gd)]]) },
-    { tab: "Dynasties", note: `Most consecutive seasons won by the same ${unit.toLowerCase()} at one event. Seasons with no recorded winner are skipped rather than breaking a run.`,
+    { tab: "Dynasties", note: "A season with no recorded winner doesn’t break a run.",
       body: dynastyRows.length ? paged(dynastyRows, `<table class="rows board"><thead><tr><th class="n rank">#</th><th>${unit} and event</th><th class="n">Seasons</th></tr></thead><tbody>${dynastyRows.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${who(r)}<span class="t-sub under"><a href="${seriesHref(r.s)}">${esc(r.s.name)}</a>, ${esc(r.from)} to ${esc(r.to)}</span></td><td class="n num">${r.n}</td></tr>`).join("")}</tbody></table>`) : none },
-    { tab: "Rivalries", note: `${unit}s who have met most often.${byTeam ? "" : " Open a row for the team pairings."}`,
+    { tab: "Rivalries", note: `${unit}s who have met most often.`,
       body: '<div class="lazy"></div>' },
   ];
 
   const unitSwitch = `<div class="unit"><div class="seg" role="group" aria-label="Rank clubs or teams">${[["", "Clubs"], ["team", "Teams"]].map(([v, t]) => `<button type="button" data-seg="by" data-v="${v}" class="${(query.by || "") === v ? "on" : ""}" aria-pressed="${(query.by || "") === v}">${t}</button>`).join("")}</div></div>`;
 
-  app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub">All-time leaderboards. Filter to any season, division or surface.</p><p class="note"><a href="#/fun">Fun stats</a>: beat the champions and one-point wins.</p></div><div class="foldable">${filterBar(query, { extra: ctypeSelect(query), extraKeys: [CTYPE_KEY], seasonRange: true })}</div>
+  app.innerHTML = `<div class="pagehead"><h1>Stats</h1><p class="sub"><a href="#/fun">Fun stats</a>: beat the champions and one-point wins.</p></div><div class="foldable">${filterBar(query, { extra: ctypeSelect(query), extraKeys: [CTYPE_KEY], seasonRange: true })}</div>
     ${tabbed("Leaderboards", "leaderboards", panels, unitSwitch)}`;
   const fillRivals = () => {
     const box = app.querySelector<HTMLElement>(".tab-panel:not([hidden]) .lazy");
