@@ -172,8 +172,11 @@ function bracketForest(gs, rankOf) {
     } else { pos.delete(h); pos.delete(a); }
   }
 
-  // The higher seed (lower number, as shown beside the team) is drawn on top: a game is flipped when its away team has the lower number.
-  const flipped = (g) => { const s = seedsOf.get(g) || {}, a = s[g.home_team_id], b = s[g.away_team_id]; return a != null && b != null && b < a; };
+  // The top row is the team playing from the first number of the game code (e.g. "2v3": seed 2 on top); a game is flipped when the home team isn't that one.
+  const flipped = (g) => {
+    const m = /^\[?(\d+)v(\d+)\]?$/.exec(g.game_code || ""), s = seedsOf.get(g) || {};
+    return !!m && s[g.home_team_id] != null && s[g.away_team_id] != null && s[g.home_team_id] !== +m[1];
+  };
 
   // Lines: solid for a winner, dotted for a loser (see `carried`).
   let wins = "", boxes = "";
@@ -244,9 +247,9 @@ export function tournament({ parts }) {
     const tag = knockout && finalTag(g);
     const when = [String(g.day || "").replace(/^(\w{3})\w*day$/, "$1"), g.time].filter(Boolean).join(" ");
     return `<tr${when || tag ? "" : ' class="no-when"'}><td class="when">${esc(when)}${tag ? ` <b class="gtag">${tag}</b>` : ""}</td>
-      <td class="h ${hw ? "win" : aw ? "lose" : ""}">${g.hn ? teamLink(g.home_team_id, g.hn, g.hg, g.ha) : "?"}</td>
+      <td class="h ${hw ? "win" : aw ? "lose" : ""}" data-team="${g.home_team_id ?? ""}">${g.hn ? teamLink(g.home_team_id, g.hn, g.hg, g.ha) : "?"}</td>
       <td class="sc">${has ? `${g.home_score}–${g.away_score}` : '<span class="dim">v</span>'}</td>
-      <td class="a ${aw ? "win" : hw ? "lose" : ""}">${g.an ? teamLink(g.away_team_id, g.an, g.ag, g.aa) : "?"}</td></tr>`;
+      <td class="a ${aw ? "win" : hw ? "lose" : ""}" data-team="${g.away_team_id ?? ""}">${g.an ? teamLink(g.away_team_id, g.an, g.ag, g.aa) : "?"}</td></tr>`;
   };
   /* Pool cross-table: one row per team, scores from that team's point of view, shaded by margin. */
   const crossTable = (gs, order) => {
@@ -265,8 +268,8 @@ export function tournament({ parts }) {
     const cell: Record<string, any> = {};
     for (const g of gs) { (cell[g.home_team_id + ">" + g.away_team_id] ||= []).push([g.home_score, g.away_score]); (cell[g.away_team_id + ">" + g.home_team_id] ||= []).push([g.away_score, g.home_score]); }
     const shade = (a, b) => { const m = Math.min(Math.abs(a - b), 10) / 10; return a > b ? `rgba(184,226,40,${(.3 + m * .6).toFixed(2)})` : a < b ? "transparent" : "var(--paper-2)"; };
-    const grid = (ids) => `<div class="scroll-x"><table class="xtab"><thead><tr><th></th>${ids.map((i) => `<th title="${esc(names.get(i))}">${esc(names.get(i))}</th>`).join("")}</tr></thead><tbody>
-      ${ids.map((r) => `<tr><th><a href="#/team/${r}">${esc(names.get(r))}</a></th>${ids.map((c) => {
+    const grid = (ids) => `<div class="scroll-x"><table class="xtab"><thead><tr><th></th>${ids.map((i) => `<th title="${esc(names.get(i))}" data-team="${i}">${esc(names.get(i))}</th>`).join("")}</tr></thead><tbody>
+      ${ids.map((r) => `<tr data-team="${r}"><th><a href="#/team/${r}">${esc(names.get(r))}</a></th>${ids.map((c) => {
         if (r === c) return '<td class="self"></td>';
         const gm = cell[r + ">" + c]; if (!gm) return "<td></td>";
         return `<td style="background:${shade(gm[0][0], gm[0][1])}" title="${esc(names.get(r))} ${gm.map((x) => x.join("–")).join(", ")} ${esc(names.get(c))}">${gm.map((x) => x.join("–")).join(", ")}</td>`;
@@ -296,7 +299,7 @@ export function tournament({ parts }) {
       }
       const order = Object.values(rec).sort((a, b) => b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || (a.name || "").localeCompare(b.name || ""));
       const played = pg.filter((g) => g.home_score != null && g.away_score != null).length;
-      const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Team</th><th class="n">${order.some((r) => r.d) ? "W–D–L" : "W–L"}</th><th class="n hide-s">Goals</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr><td class="n rank">${i + 1}</td><td class="main">${teamLink(r.id, r.name, r.gender, r.age)}</td><td class="n num">${order.some((x) => x.d) ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="n num dim hide-s">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
+      const table = `<table class="rows"><thead><tr><th class="n rank">#</th><th>Team</th><th class="n">${order.some((r) => r.d) ? "W–D–L" : "W–L"}</th><th class="n hide-s">Goals</th><th class="n">GD</th></tr></thead><tbody>${order.map((r, i) => `<tr data-team="${r.id}"><td class="n rank">${i + 1}</td><td class="main">${teamLink(r.id, r.name, r.gender, r.age)}</td><td class="n num">${order.some((x) => x.d) ? `${r.w}–${r.d}–${r.l}` : `${r.w}–${r.l}`}</td><td class="n num dim hide-s">${r.pf}–${r.pa}</td><td class="n num">${gd(r.pf - r.pa)}</td></tr>`).join("")}</tbody></table>`;
       const grid = crossTable(pg, order.map((r) => r.id));
       return `<div class="pool"><h3>Pool ${esc(p)}${played < pg.length ? ` <small>${played} of ${pg.length} games have scores</small>` : ""}</h3>${table}<div class="folds">${grid ? tableToggle(grid, "Score grid") : ""}${tableToggle(plain(pg), plural(pg.length, "game"))}</div></div>`;
     }).join("");
@@ -390,6 +393,10 @@ const standing = (e: Event) => (e.target as Element).closest?.<HTMLElement>("#s-
 function traceStanding(id?: string) {
   document.querySelectorAll<HTMLElement>(".bk-svg").forEach((svg) => {
     if (id && svg.querySelector(`[data-team="${id}"]`)) traceBracket(svg, id); else clearBracketHl(svg);
+  });
+  // the same team in the pools, the score grids and the game lists (not the bracket, which is traced above)
+  document.querySelectorAll<HTMLElement>("[data-team]").forEach((el) => {
+    if (!el.closest(".bk-svg")) el.classList.toggle("pick", !!id && el.dataset.team === id);
   });
 }
 for (const type of ["mouseover", "focusin"]) document.addEventListener(type, (e) => { const el = standing(e); if (el) traceStanding(el.dataset.stand || el.dataset.seedTeam); });
