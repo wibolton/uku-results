@@ -247,6 +247,8 @@ select.on option { background: #fff; color: var(--ink); }
 /* the clubs / teams switch sits between the tabs and the list it changes */
 .tabs > .unit { margin-top: 16px; }
 .tabs > .unit .seg button { min-width: 112px; }
+.tablist.more::after { content: "›"; position: sticky; right: 0; flex: none; width: 40px; margin-left: -68px; pointer-events: none; text-align: right; align-self: stretch; display: flex; align-items: center; justify-content: flex-end; font: 700 28px/1 var(--display); color: var(--ink); background: linear-gradient(90deg, transparent, var(--paper) 65%); }  /* there are more tabs this way */
+.tablist.more::after { z-index: 1; }
 .tablist button.on::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 0; height: 6px; background: var(--lime); transform: var(--slant); }
 .pager-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .pager-nav button { height: var(--ctl); padding: 0 16px; background: var(--paper-2); border: 0; border-radius: 4px; font-weight: 600; color: var(--ink); }
@@ -544,7 +546,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .roll { grid-template-columns: 1fr 1fr; gap: 0 20px; }
   .past { grid-template-columns: 1fr auto; gap: 8px 16px; margin-top: 20px; } .past .roll { grid-row: 2; grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 8px 20px; } .past-all { padding: 10px 0; }
   .with-tool .seg { display: flex; width: 100%; } .with-tool .seg a { flex: 1; justify-content: center; }
-  .tablist { gap: 22px; } .tablist button { font-size: 21px; padding-top: 14px; }
+  .tablist { gap: 22px; } .tablist.more::after { margin-left: -62px; } .tablist button { font-size: 21px; padding-top: 14px; }
   td, th { padding-left: 6px; padding-right: 6px; }
   td { padding-top: 11px; padding-bottom: 11px; }
   .rows .main { line-height: 1.35; } .t-sub { margin-top: 2px; } .mark + .t-sub { padding-left: 16px; }
@@ -573,7 +575,6 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .h2h-hl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 /* Fun stats: the chain of wins and the lists. */
-.fun-lists > .tabs > .tab-panel { max-width: 760px; }  /* a name and a figure or two: any wider and the eye loses the row */
 /* The filters cover every list, so they stay in reach while the lists scroll by. */
 .fun-lists > .filters { position: sticky; top: var(--bar-h); z-index: 6; background: var(--paper); margin-top: 0; padding: 14px 0 10px; }
 .fun-lists > .filters { max-height: calc(100dvh - var(--bar-h) - 72px); overflow-y: auto; }
@@ -703,3 +704,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .sd.dim g:not(.lit), .sd.dim li:not(.lit) { opacity: .2; }
 .sd li.lit { background: var(--paper-2); }
 .standings tr.lit td { background: #e6f7a8; }  /* the bracket's highlight colour, softened */
+/* A column's explainer: a small "?" whose text drops below it. */
+.why { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 4px; border-radius: 50%; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 700; cursor: help; vertical-align: middle; }
+.why::after { content: attr(data-why); position: absolute; top: calc(100% + 8px); right: -8px; z-index: 8; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: 4px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; visibility: hidden; opacity: 0; transition: opacity .15s; }
+.why:hover::after, .why:focus::after { visibility: visible; opacity: 1; }
