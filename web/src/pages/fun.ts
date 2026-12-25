@@ -54,6 +54,11 @@ const shocks = (f: Filter) => q(`SELECT w.id aid, w.name a, l.id bid, l.name b, 
   JOIN tournaments t ON t.id = u.tournament_id JOIN teams w ON w.id = u.w JOIN teams l ON l.id = u.l
   ${and(f, `u.ws - u.ls >= ${MIN_GAP}`)} ORDER BY gap DESC, u.pf - u.pa DESC, t.year DESC, t.name, w.name`, f.params);
 
+/* The underdog's chance of winning, as a percentage, from the two seeds alone: a logistic curve in the difference of their
+   square roots (so a place near the top counts for more), with a 4% floor. Fitted to the seeded games in the data. */
+const chance = (under: number, fav: number) => 4 + 92 / (1 + Math.exp(1.5 * (Math.sqrt(under) - Math.sqrt(fav))));
+const CHANCE_HELP = "The lower-seeded side’s usual chance of winning, going by the two seeds.";
+
 /* Teams that usually finish above their seed, over ten or more seeded entries. `gained` is the plain average of places gained. `adjusted`
    compares each entry with what is usual for a seed from the same tenth of its field, so a bottom seed gets no credit for having
    nowhere to go but up. The list is ordered by `adjusted`. */
@@ -199,7 +204,7 @@ export function fun({ query }) {
   if (risers) panels.push({ tab: "Beat the seeding", note: "Three places or more, at events with a recorded seeding.",
     body: `<div id="f-climbs">${orNone(risers, () => list(["Team", "Places up", "Seed", "Finish"], risers.map((r) => [`${who(r)}<span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span>`, `<span class="mv up">▲${r.up}</span>`, ordinal(r.seed), ordinal(r.rank)]), { head: "Tournament", cells: risers.map((r) => event(r.tid, r.event, r.season)) }))}</div>` });
   if (giants) panels.push({ tab: "Biggest upsets", note: "Wins over a team seeded eight or more places higher, going by the seeds at the time of the game.",
-    body: `<div id="f-shocks">${orNone(giants, () => paged(giants, `<table class="rows board"><thead><tr><th>Result</th><th class="hide-s">Tournament</th><th class="n hide-s">Seeds</th><th class="n desc" data-dir="desc" aria-sort="descending">Gap</th><th class="n">Score</th></tr></thead><tbody>${giants.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under only-s">Seeds ${r.ws} v ${r.ls}</span><span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="hide-s">${event(r.tid, r.event, r.season)}</td><td class="n num dim hide-s">${r.ws} v ${r.ls}</td><td class="n num">${r.gap}</td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` });
+    body: `<div id="f-shocks">${orNone(giants, () => paged(giants, `<table class="rows board"><thead><tr><th>Result</th><th class="hide-s">Tournament</th><th class="n hide-s">Seeds</th><th class="n desc" data-dir="desc" aria-sort="descending">Gap</th><th class="n" data-first="asc">Chance ${explain(CHANCE_HELP)}</th><th class="n">Score</th></tr></thead><tbody>${giants.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under only-s">Seeds ${r.ws} v ${r.ls}</span><span class="t-sub under only-s">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="hide-s">${event(r.tid, r.event, r.season)}</td><td class="n num dim hide-s">${r.ws} v ${r.ls}</td><td class="n num">${r.gap}</td><td class="n num dim">${chance(r.ws, r.ls).toFixed(1)}%</td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` });
   if (under) panels.push({ tab: "Most underrated", note: "Teams that regularly finish higher than others with a similar seed.",
     body: `<div id="f-under">${orNone(under, () => list(["Team", `Adjusted ${explain(ADJUSTED_HELP)}`, "Avg. gained", "Tournaments"], under.map((r) => [who(r), signed(r.adjusted), signed(r.gained), r.entries]),
       { head: "Best climb", cells: under.map((r) => `<span class="mv up">▲${r.best.seed - r.best.rank}</span> ${L.t(r.best.tid, r.best.event, r.best.season)}<span class="t-sub under">${esc(r.best.season)}</span>`) }, 0, 1))}</div>` });
