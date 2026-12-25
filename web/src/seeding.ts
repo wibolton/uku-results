@@ -34,7 +34,7 @@ export function seedChart(standings, link: (s) => string) {
 
 /* Pointing at (or tabbing to) a team picks out its line; tapping a line holds it, for touch screens. */
 const held = new WeakMap<Element, string>();
-function trace(sd: Element, id?: string) {
+export function trace(sd: Element, id?: string) {
   sd.classList.toggle("dim", !!id);
   sd.querySelectorAll<HTMLElement | SVGElement>("[data-seed-team]").forEach((n) => n.classList.toggle("lit", n.dataset.seedTeam === id));
 }

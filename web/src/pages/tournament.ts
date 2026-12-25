@@ -4,7 +4,7 @@ import { tournaments } from "./home";
 import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, winnersRoll } from "./series";
 import { club, team } from "./clubs";
 import { enteredAs } from "../names";
-import { seedChart } from "../seeding";
+import { seedChart, trace as traceChart } from "../seeding";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
 /* The gender / age group shared by more than half the teams; only teams that differ carry their own tag. */
 function sharedTags(teams, gk, ak) {
@@ -345,7 +345,13 @@ document.addEventListener("mouseover", (e) => {
   const el = (e.target as HTMLElement).closest?.<HTMLElement>(".bk-svg [data-team]");
   if (!el) return;
   traceBracket(el.closest<HTMLElement>(".bk-svg")!, el.dataset.team!);
+  markStanding(el.dataset.team);
 });
+/* The other way round: the team pointed at in a bracket is picked out in the standings, table and chart. */
+function markStanding(id?: string) {
+  document.querySelectorAll<HTMLElement>("#s-standings tr[data-stand]").forEach((tr) => tr.classList.toggle("lit", tr.dataset.stand === id));
+  document.querySelectorAll("#s-standings .sd").forEach((sd) => traceChart(sd, id && sd.querySelector(`[data-seed-team="${id}"]`) ? id : undefined));
+}
 function traceBracket(svg: HTMLElement, id: string) {
   if (svg.dataset.hl === id) return;
   clearBracketHl(svg);
@@ -356,6 +362,7 @@ document.addEventListener("mouseout", (e) => {
   const svg = (e.target as HTMLElement).closest?.<HTMLElement>(".bk-svg");
   if (!svg || svg.contains(e.relatedTarget as Node | null)) return;
   clearBracketHl(svg);
+  markStanding();
 });
 /* Pointing at (or tabbing to) a team in the standings, table or chart, traces its games in the bracket beside them. */
 const standing = (e: Event) => (e.target as Element).closest?.<HTMLElement>("#s-standings [data-stand], #s-standings [data-seed-team]");

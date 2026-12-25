@@ -573,12 +573,11 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .h2h-hl > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 /* Fun stats: the chain of wins and the lists. */
-.fun-lists > .tabs { max-width: 760px; }  /* a name and a figure or two: any wider and the eye loses the row */
-.fun-lists .tablist { flex-wrap: wrap; overflow: visible; gap: 4px 20px; }  /* four names: one line on a wide screen, wrapped on a narrow one, never cut off */
+.fun-lists > .tabs > .tab-panel { max-width: 760px; }  /* a name and a figure or two: any wider and the eye loses the row */
 /* The filters cover every list, so they stay in reach while the lists scroll by. */
-.fun-lists { border-top: 1px solid var(--rule); margin-top: 32px; }  /* the line sits above the filters: they belong to the lists below it */
 .fun-lists > .filters { position: sticky; top: var(--bar-h); z-index: 6; background: var(--paper); margin-top: 0; padding: 14px 0 10px; }
 .fun-lists > .filters { max-height: calc(100dvh - var(--bar-h) - 72px); overflow-y: auto; }
+.fun-lists { border-top: 1px solid var(--rule); margin-top: 32px; }  /* the line sits above the filters: they belong to the lists below it */
 @media (min-width: 641px) {  /* folded behind the button on wide screens too, so the stuck bar stays slim */
   .foldable .filter-toggle { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl); padding: 0 16px; background: var(--paper-2); border: 0; border-radius: 4px; font-size: 14px; font-weight: 600; }
   .foldable .filter-toggle b { background: var(--navy); color: #fff; min-width: 20px; padding: 0 6px; font-size: 13px; line-height: 20px; border-radius: 10px; }
@@ -703,3 +702,4 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .sd g, .sd li { transition: opacity .15s; }
 .sd.dim g:not(.lit), .sd.dim li:not(.lit) { opacity: .2; }
 .sd li.lit { background: var(--paper-2); }
+.standings tr.lit td { background: #e6f7a8; }  /* the bracket's highlight colour, softened */
