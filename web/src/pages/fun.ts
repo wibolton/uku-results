@@ -145,23 +145,20 @@ export function fun({ query }) {
   const orNone = (rows: any[], html: () => string) => (rows.length ? html() : noMatches("results"));
   const who = (r) => L.teamPage(r.id, r.name, r.gender, r.age_category);
   const panels = [
-    { tab: "Unbeaten champions", note: "Titles won without dropping a game, with at least six games played.",
+    { tab: "Unbeaten champions", note: "Six or more games, none lost.",
       body: `<div id="f-unbeaten">${orNone(perfect, () => list(["Team", "Titles"], perfect.map((r) => [who(r) + drill("Show titles", "titles", r.id), r.n])))}</div>` },
-    { tab: "Always the bridesmaid", note: "Second places, the most first.",
-      body: `<div id="f-nearly">${orNone(nearly, () => list(["Team", "Silver medals"], nearly.map((r) => [who(r) + drill("Show tournaments", "seconds", r.id), r.n])))}</div>` },
-    { tab: "One-point wins", note: "Games won by a single point.",
-      body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l])))}</div>` },
-    { tab: "Seconds beat firsts", note: "Wins by a club’s second team over its first, biggest first.",
-      body: `<div id="f-seconds">${orNone(upsets, () => paged(upsets, `<table class="rows board"><thead><tr><th>Result</th><th class="n">Score</th></tr></thead><tbody>${upsets.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` },
+    { tab: "Always the bridesmaid", body: `<div id="f-nearly">${orNone(nearly, () => list(["Team", "Silver medals"], nearly.map((r) => [who(r) + drill("Show tournaments", "seconds", r.id), r.n])))}</div>` },
+    { tab: "One-point wins", body: `<div id="f-close">${orNone(close, () => list(["Team", "Won by 1", "Lost by 1"], close.map((r) => [who(r) + drill("Show games", "games", r.id), r.w, r.l])))}</div>` },
+    { tab: "Seconds beat firsts", body: `<div id="f-seconds">${orNone(upsets, () => paged(upsets, `<table class="rows board"><thead><tr><th>Result</th><th class="n">Score</th></tr></thead><tbody>${upsets.map((r) => `<tr><td class="main">${L.teamPage(r.aid, r.a)} beat ${L.teamPage(r.bid, r.b)}<span class="t-sub under">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span></td><td class="n num">${r.pf}–${r.pa}</td></tr>`).join("")}</tbody></table>`))}</div>` },
   ];
-  if (risers) panels.push({ tab: "Beat the seeding", note: "The biggest climbs from seeding to finish at one tournament, three places or more. Only events with a recorded seeding count.",
+  if (risers) panels.push({ tab: "Beat the seeding", note: "Three places or more, at events with a recorded seeding.",
     body: `<div id="f-climbs">${orNone(risers, () => list(["Team and event", "Places up", "Seed", "Finish"], risers.map((r) => [`${who(r)}<span class="t-sub under">${L.t(r.tid, r.event, r.season)}, ${esc(r.season)}</span>`, `<span class="mv up">▲${r.up}</span>`, ordinal(r.seed), ordinal(r.rank)])))}</div>` });
-  if (under) panels.push({ tab: "Most underrated", note: `Teams that keep finishing above their seed: the average places gained per tournament, for teams with ${MIN_ENTRIES} or more seeded entries.`,
+  if (under) panels.push({ tab: "Most underrated", note: `Average places gained on seed. ${MIN_ENTRIES} or more seeded tournaments.`,
     body: `<div id="f-under">${orNone(under, () => list(["Team", "Avg. places gained", "Entries"], under.map((r) => [who(r), `+${r.gained.toFixed(1)}`, r.entries])))}</div>` });
   // the most interesting first: the first one is what opens
   const ORDER = ["Most underrated", "Beat the seeding", "Seconds beat firsts", "Unbeaten champions", "Always the bridesmaid", "One-point wins"];
   panels.sort((a, b) => ORDER.indexOf(a.tab) - ORDER.indexOf(b.tab));
-  app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1><p class="sub">The less serious leaderboards, and a route to the national champions.</p><p class="note"><a href="#/stats">Stats</a>: titles, wins and rivalries.</p></div>
+  app.innerHTML = `<div class="pagehead"><h1>Fun stats</h1><p class="note"><a href="#/stats">Stats</a>: titles, wins and rivalries.</p></div>
     <section class="sec chain-sec" id="f-chain"><div><h2>Beat the champions</h2>
       <div class="chain-pick"><div class="searchbox"><input type="search" id="chain-find" placeholder="Find your team" aria-label="Find your team" autocomplete="off" enterkeyhint="go" value="${esc(team?.name || "")}"><div class="results" hidden></div></div><span id="chain-tag">${team ? tagOf(team) : ""}</span></div>
       </div><div id="chain-out" aria-live="polite">${chainHtml(team)}</div></section>
