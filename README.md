@@ -41,6 +41,6 @@ BASELINE_DIR=<other copy of the site> npm test   # also require identical page t
 Browser smoke tests (playwright-core driving your installed Chrome; `BROWSER=msedge` for Edge) cover every route, console errors, search, bracket drawing and toggling, sorting, filters, Back and keyboard behaviour, and page width on phone, tablet and desktop.
 
 ## Updating the data
-Only `web/public/data/uku-web.db` is regenerated, by the private pipeline. Everything else here is edited directly.
+Only `web/public/data/uku-web.db` is regenerated, by the private pipeline. Everything else here is edited directly. That includes `games.home_seed` / `away_seed`, the seed each side carried into a game, and the `pool_teams` table (finishing place, start and end seed per pool).
 
 The `@fontsource` packages are only there to refresh the woff2 files in `web/src/fonts/`.

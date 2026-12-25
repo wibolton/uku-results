@@ -390,6 +390,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .games { font-size: 14px; }
 .games td { padding: 9px 8px; vertical-align: middle; }
 .games .when { color: var(--muted); font-size: 13px; width: 1%; white-space: nowrap; padding-left: 0; }
+.games .g-seeds { display: block; font-size: 12px; }
 .games .h { text-align: right; width: 42%; } .games .a { width: 42%; }
 .games .sc { text-align: center; font: 700 20px/1 var(--display); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .games .h, .games .a { overflow-wrap: break-word; }
@@ -397,6 +398,7 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
 .games .win { font-weight: 700; } .games .lose { color: var(--muted); }
 .gtag { font-weight: 600; color: var(--ink); margin-left: 6px; }
 .pools { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 32px 40px; margin-top: 16px; }
+.pools.seeded { grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }  /* room for the two seed columns */
 .pool { min-width: 0; }
 .pool h3 small { font: 400 13px var(--text); color: var(--muted); margin-left: 6px; }
 .pool td { padding-top: 7px; padding-bottom: 7px; }
@@ -562,6 +564,9 @@ details.duel { display: block; } .duel > summary { list-style: none; cursor: poi
   .season-group summary { gap: 10px; min-height: 44px; } .season-group[open] { margin-bottom: 24px; }
   .season-group:not([open]) summary a { display: none; }
   .pools { grid-template-columns: minmax(0, 1fr); }
+  /* the seed headings take two lines, leaving the names room */
+  .rows th.seed { white-space: normal; width: 40px; padding-left: 4px; padding-right: 4px; }
+  .pools.seeded .rows td { padding-left: 4px; padding-right: 4px; } .pools.seeded .rows td:first-child { padding-left: 0; } .pools.seeded .rows td:last-child { padding-right: 0; }
   .bk-svg { max-width: none; }  /* full size, scrolled sideways, so names stay readable */
   .stand-cols table + table thead { display: none; }
 
