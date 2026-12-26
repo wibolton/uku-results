@@ -155,7 +155,7 @@ const RECORD_SORTS: Record<string, { by: string; dir: "ASC" | "DESC"; then?: str
 };
 export function recordTable(query, extraWhere: any[] = [], extraParams: any[] = [], { minGames = 5 } = {}) {
   const f = filterSql(query, extraWhere);
-  const sort = RECORD_SORTS[query.sort] ? query.sort : "win", s = RECORD_SORTS[sort];
+  const sort = Object.hasOwn(RECORD_SORTS, query.sort) ? query.sort : "win", s = RECORD_SORTS[sort];
   const dir = query.dir === "asc" ? "ASC" : query.dir === "desc" ? "DESC" : s.dir;
   const rows = q(`SELECT c.id, c.name, COUNT(*) g, SUM(r.pf > r.pa) w, SUM(r.pf < r.pa) l, SUM(r.pf) pf, SUM(r.pa) pa,
         SUM(r.pf) - SUM(r.pa) gd, CAST(SUM(r.pf > r.pa) AS REAL) / COUNT(*) win,

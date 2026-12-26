@@ -15,7 +15,7 @@ export function clubs({ query }) {
   if (query.q) { const w = clubLike(query.q); where.push(w.sql); params.push(...w.params); }
   const ct = ctypeSql(query, "c"); if (ct.sql) { where.push(ct.sql); params.push(...ct.params); }
   const SORTS = { name: "c.name COLLATE NOCASE", events: "tourneys", games: "games", titles: "gold", win: "(games >= 10) DESC, win", gd: "gd" };  // win %: clubs with fewer than 10 games sort below the ranked ones
-  const sort = SORTS[query.sort] ? query.sort : "titles";
+  const sort = Object.hasOwn(SORTS, query.sort) ? query.sort : "titles";
   const minG = +query.min || 0, minE = +query.minev || 0;
   const dir = query.dir === (sort === "name" ? "desc" : "asc") ? (sort === "name" ? "DESC" : "ASC") : (sort === "name" ? "ASC" : "DESC");
   const rows = q(`SELECT c.id, c.name, c.club_type, COUNT(r.team_id) games, SUM(r.pf > r.pa) wins, SUM(r.pf) - SUM(r.pa) gd,
@@ -23,7 +23,7 @@ export function clubs({ query }) {
         COALESCE((SELECT SUM(s.rank = 1) FROM standings s JOIN tournaments t ON t.id = s.tournament_id JOIN teams tm ON tm.id = s.team_id WHERE tm.club_id = c.id ${cond}), 0) gold,
         (SELECT COUNT(DISTINCT e.tournament_id) FROM ${ENTRIES} e JOIN teams tm ON tm.id = e.team_id JOIN tournaments t ON t.id = e.tournament_id WHERE tm.club_id = c.id ${cond}) tourneys
       FROM clubs c LEFT JOIN club_results r ON r.club_id = c.id LEFT JOIN tournaments t ON t.id = r.tournament_id
-      WHERE ${where.join(" AND ")} ${cond} GROUP BY c.id HAVING games >= ${minG} AND tourneys >= ${minE} ORDER BY ${SORTS[sort]} ${dir}, tourneys DESC, games DESC, c.name`, [...f.params, ...f.params, ...params, ...f.params]);
+      WHERE ${where.join(" AND ")} ${cond} GROUP BY c.id HAVING games >= ? AND tourneys >= ? ORDER BY ${SORTS[sort]} ${dir}, tourneys DESC, games DESC, c.name`, [...f.params, ...f.params, ...params, ...f.params, minG, minE]);
   // Click a header to sort; click the active one again to flip direction.
   const th = (text, key, cls = "n", title = "") => {
     const active = sort === key;

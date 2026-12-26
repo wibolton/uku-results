@@ -523,6 +523,23 @@ test("unknown addresses say so and offer a way out", async () => {
   assert.deepEqual(page.problems, []);
 });
 
+test("odd hand-typed addresses don't break the page", async () => {
+  const page = await open(main.url);
+  for (const h of ["#/%", "#/club/%E0%A4%A", "#/constructor", "#/__proto__"]) {
+    await go(page, "#/about");
+    await go(page, h);
+    assert.match(await text(page), /not found/i, h);
+  }
+  for (const h of ["#/clubs?sort=constructor", "#/season/2024-25?sort=toString", "#/clubs?min=1e999", "#/tournaments?q=+", "#/clubs?q=+"]) {
+    await go(page, "#/about");
+    await go(page, h);
+    assert.doesNotMatch(await text(page), /something went wrong/i, h);
+  }
+  const fresh = await open(main.url + "#/%");  // as the first address, too
+  assert.match(await text(fresh), /not found/i);
+  assert.deepEqual([...page.problems, ...fresh.problems], []);
+});
+
 test("the Turnover disc opens a throwing game that judges each throw", async () => {
   const page = await open(main.url);
   await go(page, "#/nope");
