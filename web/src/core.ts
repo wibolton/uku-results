@@ -91,13 +91,16 @@ const WORD_PREFIX = (t) => [`${t}%`, `% ${t}%`, `%-${t}%`, `%(${t}%`, `%/${t}%`]
 /* Every word typed must match, in any order ("nationals mixed 2024"). */
 export const wordLike = (col, text) => {
   const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) return { sql: "1", params: [] };  // only spaces typed: everything matches
   return { sql: "(" + words.map((t) => "(" + WORD_PREFIX(t).map(() => `${col} LIKE ?`).join(" OR ") + ")").join(" AND ") + ")", params: words.flatMap(WORD_PREFIX) };
 };
 export const wordMatch = (text, t) => { const e = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return new RegExp(`(^|[^\\p{L}\\p{N}])${e}`, "iu").test(text); };
 
+/* A hand-typed or cut-off address can hold a broken "%" escape: keep that part as written, so it reads as not found. */
+const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 export function parseHash() {
   const [path, qs] = (location.hash.slice(1) || "/").split("?");
-  return { parts: path.split("/").filter(Boolean).map(decodeURIComponent), query: legacyDivision(Object.fromEntries(new URLSearchParams(qs || ""))) };
+  return { parts: path.split("/").filter(Boolean).map(decode), query: legacyDivision(Object.fromEntries(new URLSearchParams(qs || ""))) };
 }
 /* Old links used separate ?category= and ?age= filters; they are now one ?div= (Division) filter. */
 function legacyDivision(query: Record<string, any>): Record<string, any> {

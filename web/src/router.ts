@@ -90,7 +90,9 @@ function route() {
   });
   if (!samePage) window.scrollTo(0, 0);
   const focused = samePage ? focusedControl() : null;
-  try { (routes[r.parts[0] || ""] || (() => notFound("Page")))(r); restoreFolds(); setTitle(); noteRecent(r.parts); scopeHeaders(); addRowFilters(); addSorting(); app.querySelectorAll<HTMLElement>(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); showCurrentYear(); refocus(focused); if (!samePage) countPage(here); }
+  try { const page = r.parts[0] || "";
+    // own keys only: "#/constructor" is not a page
+    (Object.hasOwn(routes, page) ? routes[page] : () => notFound("Page"))(r); restoreFolds(); setTitle(); noteRecent(r.parts); scopeHeaders(); addRowFilters(); addSorting(); app.querySelectorAll<HTMLElement>(".chart-wrap").forEach((w) => { w.scrollLeft = w.scrollWidth; }); showCurrentYear(); refocus(focused); if (!samePage) countPage(here); }
   catch (e) { console.error(e); app.innerHTML = emptyState(`Something went wrong: ${esc((e as Error).message)}`, [["Home", "#/"]]); }
 }
 /* Top-nav / brand clicks start the destination with clean filters; filters only persist while you stay within a page. */

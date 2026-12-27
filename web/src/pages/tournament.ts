@@ -336,7 +336,7 @@ export function tournament({ parts }) {
     if (/pool/i.test(stage)) return { o: 2, nav: ["s-pools", "Pools"], html: poolsSection(gs) };
     if (/bracket|knock|playoff|final/i.test(stage)) return { o: 1, nav: ["s-bracket", "Bracket"], html: knockoutSection(stage, gs) };
     const name = stage === "other" ? "Games" : cap(stage);
-    return { o: 3, nav: ["s-games", name], html: `<section class="sec" id="s-games"><h2>${esc(name)}</h2><table class="games"><tbody>${gs.map((g) => gameRow(g, false, true)).join("")}</tbody></table></section>` };
+    return { o: 3, nav: ["s-games", esc(name)], html: `<section class="sec" id="s-games"><h2>${esc(name)}</h2><table class="games"><tbody>${gs.map((g) => gameRow(g, false, true)).join("")}</tbody></table></section>` };
   }).sort((a, b) => a.o - b.o);
   const rel = relatedEvents(t), short = esc(noSplit(bareName(t.name, t.season)));
   const sib = rel.siblings.length ? `<section class="sec"><h2>Also in ${esc(t.season)}</h2><p class="sibs">${rel.siblings.map((x) => `<a class="mark ${divClass(x.gender)}" href="#/tournament/${x.id}">${esc(noSplit(bareName(x.name, x.season)))}</a>`).join("")}</p></section>` : "";
