@@ -665,9 +665,7 @@ test("seasons with nothing recorded are shown as gaps, one row per run", async (
 async function withNames() {
   const SQL = await initSqlJs(), d = new SQL.Database(fs.readFileSync(path.join(SITE_DIR, "data", "uku-web.db")));
   const all = (sql, p = []) => { const st = d.prepare(sql); st.bind(p); const out = []; while (st.step()) out.push(st.getAsObject()); st.free(); return out; };
-  d.run(`CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT);
-         CREATE TABLE IF NOT EXISTS entry_names (tournament_id INTEGER, team_id INTEGER, name TEXT, club_name TEXT);
-         DELETE FROM club_names; DELETE FROM entry_names;`);
+  d.run("DELETE FROM club_names; DELETE FROM entry_names;");
   const [uni] = all("SELECT c.id, c.name FROM clubs c JOIN teams t ON t.club_id = c.id JOIN standings s ON s.team_id = t.id WHERE c.club_type = 'university' GROUP BY c.id ORDER BY COUNT(*) DESC LIMIT 1");
   const [entry, other] = all("SELECT s.tournament_id tid, s.team_id team, t.name FROM standings s JOIN teams t ON t.id = s.team_id JOIN tournaments e ON e.id = s.tournament_id WHERE t.club_id = ? AND t.name LIKE '% 1' AND e.n_games > 0 GROUP BY t.id ORDER BY COUNT(*) DESC LIMIT 2", [uni.id]);
   const add = (...r) => d.run("INSERT INTO club_names (club_id, name, kind) VALUES (?,?,?)", r);

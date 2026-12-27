@@ -1,13 +1,10 @@
 import { tableToggle } from "./charts";
-import { type Row, L, cap, db, esc, q, wordLike, wordMatch } from "./core";
+import { type Row, cap, db, esc, q, wordLike, wordMatch } from "./core";
 /* A club's other names: nicknames ("Jedi" for Leeds University) and former names. They say who a club is and help find it;
    tables and brackets keep to one name per team. */
 
-/** Older data files have no name tables: add them empty, and gather each club's and team's searchable names. */
+/** Index the sheet names, and gather each club's and team's searchable names. */
 export function createNames() {
-  db.run("CREATE TABLE IF NOT EXISTS club_names (club_id INTEGER, name TEXT, kind TEXT)");
-  db.run("CREATE TABLE IF NOT EXISTS entry_names (tournament_id INTEGER, team_id INTEGER, name TEXT, club_name TEXT)");
-  db.run("CREATE TABLE IF NOT EXISTS sources (tournament_id INTEGER, n INTEGER, label TEXT, url TEXT)");
   db.run("CREATE INDEX IF NOT EXISTS ix_web_entry_names ON entry_names (tournament_id, team_id)");
   db.run("CREATE TEMP TABLE club_aka (club_id INTEGER PRIMARY KEY, names TEXT)");
   db.run("INSERT INTO club_aka SELECT club_id, GROUP_CONCAT(name, ' / ') FROM club_names GROUP BY club_id");

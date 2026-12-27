@@ -1,11 +1,6 @@
-import { genderColour, placementChart, winLineChart } from "./charts";
-import { ENTRIES, L, SECTION_COLOURS, allSeasons, app, divClass, esc, figures, fmt, gKey, gd, join2, label, noMatches, nonSenior, one, ordinal, parseHash, pct, place, plural, q, recordBar, recordText, seasonSpan, sect, shortSeason } from "./core";
+import { CC, genderColour, placementChart, winLineChart } from "./charts";
+import { ENTRIES, L, allSeasons, app, divClass, esc, figures, fmt, gKey, gd, join2, label, noMatches, nonSenior, one, ordinal, parseHash, pct, place, plural, q, recordBar, recordText, seasonSpan, sect, shortSeason } from "./core";
 import { filterSql } from "./filters";
-import { tournaments } from "./pages/home";
-import { tournament } from "./pages/tournament";
-import { seasons } from "./pages/seasons";
-import { club, clubs } from "./pages/clubs";
-import { h2h } from "./pages/h2h";
 /* Shared building blocks used by several pages: tournament table, titles, records, season tables. */
 
 /* ---------- long tables ---------- */
@@ -104,7 +99,7 @@ export function seasonTimeline(rowsAsc) {
     return { pick: s, label: s, short: shortSeason(s), medals, value: r.g ? (r.w / r.g) * 100 : null, events: r.events, faint: r.g > 0 && r.g < 5,
       tip: [s, r.g ? `${pct(r.w / r.g)} wins (${r.w}–${r.l})` : "No game scores recorded", r.g ? `${r.g} game${r.g === 1 ? "" : "s"}` : "", `${r.events} event${r.events === 1 ? "" : "s"} entered`, medalTxt] };
   });
-  return winLineChart(items, { sw: slotWidth(items.length), h: 120, barH: 44, aria: "Win percentage by season, with events entered and medals. Pick a season to list its results." })
+  return winLineChart(items, { sw: slotWidth(items.length), h: 120, aria: "Win percentage by season, with events entered and medals. Pick a season to list its results." })
     + `<p class="note key"><i class="ln"></i>Win %<i class="ev"></i>Events</p><div class="pick" aria-live="polite" hidden></div>`;
 }
 /* Picking a season on the timeline lists its results under the chart, best finish first, so the chart stays in view.
@@ -229,6 +224,7 @@ const pairLabel = (p) => {
 export const pairList = (pairs, sides = false) => { const max = Math.max(...pairs.map((p) => p.g), 1); return `<div class="pairs">${pairs.map((p) => duelRow({ ...withDraws(p), sides, max, label: pairLabel(p), action: h2hLink(p.tid, p.oid, p.tname, p.oname) })).join("")}</div>`; };
 export const recordLegend = '<p class="note key"><i class="w"></i>Won<i class="d"></i>Drawn<i class="l"></i>Lost</p>';
 
+const SECTION_COLOURS = [["Open / Men", CC.open], ["Women", CC.women], ["Mixed", CC.mixed]];
 /* Finishing position per tournament over time (rank 1 at the top). `history` rows need season, rank, field, id, name, tg. */
 export function placementBlock(history, withTeam = false) {
   const entries = history.filter((h) => h.rank != null && h.season).map((h) => ({
@@ -240,9 +236,9 @@ export function placementBlock(history, withTeam = false) {
   const chart = placementChart(entries, seasonSpan(entries.map((e) => e.season)), { sw: slotWidth(seasonSpan(entries.map((e) => e.season)).length), legend: present, aria: "Finishing position in each tournament, by season" });
   return chart ? `<section class="sec" id="s-placing"><h2>Every finish</h2>${chart}</section>` : "";
 }
-/* "Data last updated" date, written into the snapshot by web/build_data.py. */
+/* "Data last updated" date, written into the snapshot when it is built. */
 export function updatedNote() {
-  let d; try { d = one("SELECT value v FROM meta WHERE key = 'updated'").v; } catch { return ""; }
+  const d = one("SELECT value v FROM meta WHERE key = 'updated'").v;
   const t = d && new Date(d + "T12:00:00");
   return t && !isNaN(t) ? ` <span class="updated">Data last updated ${t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</span>` : "";
 }

@@ -1,10 +1,6 @@
-import { allSeasons, app, bareName, db, esc, label, q, sect, wordLike, wordMatch } from "./core";
-import { tournaments } from "./pages/home";
+import { allSeasons, app, bareName, db, esc, q, sect, wordLike, wordMatch } from "./core";
 import { findClubs, findTeams } from "./names";
 import { allSeries, seasonsIn, seriesHref } from "./pages/series";
-import { tournament } from "./pages/tournament";
-import { seasons } from "./pages/seasons";
-import { club, clubs, team } from "./pages/clubs";
 /* Search across seasons, clubs, teams and tournaments: the home page box and the finder opened from the masthead (or "/"). */
 
 const RECENT_KEY = "uku-recent";

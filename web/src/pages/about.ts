@@ -2,10 +2,6 @@ import { columnChart, tableToggle } from "../charts";
 import { L, REPORT_URL, allSeasons, app, figures, fmt, one, plural, q, seasonSpan, shortSeason } from "../core";
 import { filterSql } from "../filters";
 import { slotWidth } from "../shared";
-import { tournaments } from "./home";
-import { tournament } from "./tournament";
-import { seasons } from "./seasons";
-import { club, clubs, team } from "./clubs";
 /* Page: about (and the data-coverage block). */
 
 /* Games and events recorded per season (a data-coverage view, shown on About rather than the home page). */

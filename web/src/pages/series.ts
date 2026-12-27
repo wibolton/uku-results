@@ -1,15 +1,9 @@
 import { ENTRIES, L, STICKY, app, bareName, divClass, esc, fmt, head, join2, label, metaList, noMatches, noSplit, nonSenior, notFound, one, plural, q, sect, wordMatch } from "../core";
-import { hit } from "../search";
 import { CHAMP_SQL, bindFilters, filterBar, filterSql } from "../filters";
 import { SCOPE, TCOLS, collapse } from "../shared";
-import { tournaments } from "./home";
-import { tournament } from "./tournament";
-import { seasons } from "./seasons";
-import { club, clubs } from "./clubs";
 import type { Row } from "../core";
 /* Pages: an event followed from year to year (a "series": every Uni Men's Indoor Nationals, say), and the list of them.
-   The data gives each tournament a series_id. Data files from before that column fall back to the name with the season and division tier
-   dropped, and Men's and Open counted as one. Regionals whose area changed stay separate series, linked as related. */
+   The data gives each tournament with a season a series_id. Regionals whose area changed stay separate series, linked as related. */
 
 const isTop = (x) => !x.tier || /^(Div|Tier) 1$/.test(x.tier);  // the division whose winner is the event's winner
 const seriesName = (x) => bareName(x.name, x.season).replace(/, (Div|Tier) \d+/, "");
@@ -25,9 +19,8 @@ let SERIES: Map<string, Series>, SERIES_OF: Map<number, Series>;
 export function allSeries(): Map<string, Series> {
   if (SERIES) return SERIES;
   SERIES = new Map(); SERIES_OF = new Map();
-  const ids = q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'series'").length > 0;
-  for (const t of q(`SELECT ${TCOLS}, ${ids ? "t.series_id, (SELECT name FROM series WHERE id = t.series_id) series_name" : "NULL series_id, NULL series_name"}, t.tournament_type, ${CHAMP_SQL}, (SELECT team_id FROM champions c WHERE c.tournament_id = t.id) champ_team FROM tournaments t WHERE t.season IS NOT NULL ORDER BY t.season DESC, t.tier, t.name`)) {
-    const slug = t.series_id || nameSlug(t), name = t.series_name || seriesName(t);
+  for (const t of q(`SELECT ${TCOLS}, t.series_id, (SELECT name FROM series WHERE id = t.series_id) series_name, t.tournament_type, ${CHAMP_SQL}, (SELECT team_id FROM champions c WHERE c.tournament_id = t.id) champ_team FROM tournaments t WHERE t.season IS NOT NULL ORDER BY t.season DESC, t.tier, t.name`)) {
+    const slug = t.series_id, name = t.series_name;
     if (!SERIES.has(slug)) SERIES.set(slug, { slug, name, key: keyOf(name), events: [] });
     const s = SERIES.get(slug)!;
     s.events.push(t); SERIES_OF.set(t.id, s);

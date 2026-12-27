@@ -1,7 +1,5 @@
 import { marginChart, tipAttr } from "../charts";
 import { L, app, cap, emptyState, esc, head, join2, label, metaList, nonSenior, notFound, one, plural, q, recordBar, sect } from "../core";
-import { tournaments } from "./home";
-import { club, clubs, team } from "./clubs";
 /* Page: team head to head. */
 
 /* Team head to head: every recorded meeting between two teams, from the first team's side. */

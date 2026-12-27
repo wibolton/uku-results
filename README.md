@@ -26,6 +26,11 @@ web/src/filters.ts  filter bar, row filters, sorting, SQL views
 web/src/search.ts   search boxes and the "/" finder
 web/src/shared.ts   building blocks used by several pages
 web/src/charts.ts   SVG/HTML chart helpers
+web/src/names.ts    clubs' other names and the names used on original schedules
+web/src/seeding.ts  seed-to-finish chart
+web/src/count.ts    visit counting
+web/src/eggs.ts     hidden extras
+web/src/game/       the throwing game on the "not found" page
 web/src/pages/*.ts  one module per page
 web/src/router.ts   routing, database loading and startup
 web/src/style.css, web/src/fonts/

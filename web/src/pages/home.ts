@@ -1,11 +1,8 @@
-import { allSeasons, app, esc, figures, fmt, head, label, noMatches, one, plural, q, wordLike } from "../core";
+import { allSeasons, app, esc, figures, fmt, noMatches, one, plural, q, wordLike } from "../core";
 import { bindSearch } from "../search";
 import { CHAMP_SQL, bindFilters, filterBar, filterSql } from "../filters";
 import { SCOPE, TCOLS, titlesBlock, tournamentTable, updatedNote, yearStrip } from "../shared";
 import { browseSwitch } from "./series";
-import { tournament } from "./tournament";
-import { club, clubs, team } from "./clubs";
-import { stats } from "./stats";
 /* Pages: home and tournaments list. */
 
 export function home({ query }) {

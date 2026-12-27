@@ -1,7 +1,4 @@
-import { label, one } from "./core";
-import { hit } from "./search";
-import { tournament } from "./pages/tournament";
-import { seasons } from "./pages/seasons";
+import { esc, fmt, shortSeason } from "./core";
 /* Small SVG/HTML chart helpers for the results site. No dependencies.
    Every chart: thin marks, 2px surface gaps, one tooltip (hover + keyboard focus), "no data" drawn as a gap not a zero.
    Each helper returns an HTML string; call chartsInit() once to wire the shared tooltip. */
@@ -13,18 +10,14 @@ export const CC = {
   // division trio, validated for colour blindness on all pairs against the paper surface
   open: "#00869e", women: "#c2620e", mixed: "#6d45c4", other: "#565e78",
 };
-const chEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<string, string>)[c]);
-export const tipAttr = (lines) => `data-tip="${chEsc(lines.filter((x) => x != null && x !== "").join("\n"))}" tabindex="0"`;
+export const tipAttr = (lines) => `data-tip="${esc(lines.filter((x) => x != null && x !== "").join("\n"))}" tabindex="0"`;
 const niceMax = (v) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
-const chFmt = (n) => Number(n).toLocaleString("en-GB");
 export const genderColour = (g) => (g === "women" ? CC.women : g === "mixed" ? CC.mixed : g === "open" || g === "men" ? CC.open : CC.other);
-const genderName = (g) => (g === "women" ? "Women" : g === "mixed" ? "Mixed" : g === "open" || g === "men" ? "Open / Men" : "Other");
 
 /* ---- shared tooltip: text goes in via textContent, never innerHTML ---- */
 /** Options shared by the chart helpers; each helper reads only the ones that apply to it. */
-export interface ChartOpts {
-  aria?: string; sw?: number; h?: number; barH?: number; max?: number; ref?: any; legend?: any; medals?: any;
-  fmtV?: (n: number) => string; axisFmt?: (n: number) => string; highlightMax?: boolean; labelMax?: boolean;
+interface ChartOpts {
+  aria?: string; sw?: number; h?: number; legend?: any;
 }
 
 export function chartsInit() {
@@ -47,58 +40,47 @@ export function chartsInit() {
   document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 }
 
-const legendHtml = (items) => `<div class="legend">${items.map(([name, col]) => `<span><i style="background:${col}"></i>${chEsc(name)}</span>`).join("")}</div>`;
-export const tableToggle = (html, label = "Show table") => `<details class="tbl"><summary>${chEsc(label)}</summary>${html}</details>`;
+const legendHtml = (items) => `<div class="legend">${items.map(([name, col]) => `<span><i style="background:${col}"></i>${esc(name)}</span>`).join("")}</div>`;
+export const tableToggle = (html, label = "Show table") => `<details class="tbl"><summary>${esc(label)}</summary>${html}</details>`;
 
 /* The y axis stays put while the plot scrolls sideways beside it: `ax` is drawn in the left gutter, `plot` in the rest.
    `right` and `axR` are the same for a second axis. */
 function axisChart({ ax, plot, W, H, left, label, right = 0, axR = "", role = "img" }) {
   const gutter = (x, w, inner) => `<svg class="chart chart-axis" width="${w}" height="${H}" viewBox="${x} 0 ${w} ${H}" aria-hidden="true">${inner}</svg>`;
   const pw = W - left - right;
-  return `<div class="chart-sticky">${gutter(0, left, ax)}<div class="chart-wrap"><svg class="chart" width="${pw}" height="${H}" viewBox="${left} 0 ${pw} ${H}" role="${role}" aria-label="${chEsc(label)}">${plot}</svg></div>${right ? gutter(W - right, right, axR) : ""}</div>`;
+  return `<div class="chart-sticky">${gutter(0, left, ax)}<div class="chart-wrap"><svg class="chart" width="${pw}" height="${H}" viewBox="${left} 0 ${pw} ${H}" role="${role}" aria-label="${esc(label)}">${plot}</svg></div>${right ? gutter(W - right, right, axR) : ""}</div>`;
 }
 
-/* ---- columns: one value per slot (win %, games per season ...). item = {label, value|null, tip:[...], hi, medals:{g,s,b}} ---- */
+/* ---- columns: one value per slot (tournaments or games per season). item = {label, short, value|null, tip:[...]} ---- */
 export function columnChart(items, o: ChartOpts = {}) {
-  const sw = o.sw || 30, h = o.h || 150, base = 14, left = 40, right = 12;
-  const showMedals = o.medals && items.some((i) => i.medals && (i.medals.g || i.medals.s || i.medals.b));
-  const rows = showMedals ? [["g", "1st", CC.gold], ["s", "2nd", CC.silver], ["b", "3rd", CC.bronze]].filter(([k]) => items.some((i) => i.medals?.[k])) : [];
-  const labelH = 22, medalH = rows.length * 20;
-  const W = left + items.length * sw + right, H = base + h + labelH + medalH + 6;
+  const sw = o.sw || 30, h = o.h || 150, base = 14, left = 40, right = 12, labelH = 22;
+  const W = left + items.length * sw + right, H = base + h + labelH + 6;
   const vals = items.map((i) => i.value).filter((v) => v != null);
-  const max = o.max || niceMax(Math.max(...vals, 1));
+  const max = niceMax(Math.max(...vals, 1));
   const y = (v) => base + h - (v / max) * h;
   const every = Math.max(1, Math.ceil(46 / sw));
   const bw = Math.min(24, sw - 6), r = 4;
-  const fmtV = o.fmtV || chFmt;
   let g = "", ax = "";
-  [0, 0.5, 1].forEach((f) => { const v = max * f; g += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${CC.rule}" stroke-width="1"/>`; ax += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${chEsc(o.axisFmt ? o.axisFmt(v) : chFmt(Math.round(v)))}</text>`; });
-  if (o.ref) g += `<line x1="${left}" x2="${W - right}" y1="${y(o.ref.value)}" y2="${y(o.ref.value)}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - right}" y="${y(o.ref.value) - 4}" text-anchor="end">${chEsc(o.ref.label)}</text>`;
-  const top = vals.length ? Math.max(...vals) : null;
+  [0, 0.5, 1].forEach((f) => { const v = max * f; g += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${CC.rule}" stroke-width="1"/>`; ax += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${esc(fmt(Math.round(v)))}</text>`; });
   items.forEach((it, i) => {
     const x0 = left + i * sw, cx = x0 + sw / 2, bx = cx - bw / 2;
-    const tip = tipAttr(it.tip || [it.label, it.value == null ? "No data" : fmtV(it.value)]);
     if (it.value == null) {
       g += `<line x1="${cx - 5}" x2="${cx + 5}" y1="${base + h - 1}" y2="${base + h - 1}" stroke="${CC.rule}" stroke-width="2" stroke-linecap="round"/>`;
     } else {
       const bh = Math.max(it.value > 0 ? 2 : 0, base + h - y(it.value)), by = base + h - bh, rr = Math.min(r, bh);
-      const fill = it.hi || it.value === top && o.highlightMax ? CC.lime : CC.navy;
-      g += `<path d="M${bx},${base + h}V${by + rr}Q${bx},${by} ${bx + rr},${by}H${bx + bw - rr}Q${bx + bw},${by} ${bx + bw},${by + rr}V${base + h}Z" fill="${fill}"${it.faint ? ' fill-opacity=".35"' : ""}${fill === CC.lime ? ` stroke="${CC.navy}" stroke-width="1.5"` : ""}/>`;
-      if (o.labelMax && it.value === top) g += `<text x="${cx}" y="${by - 4}" text-anchor="middle" class="ink">${chEsc(fmtV(it.value))}</text>`;
+      g += `<path d="M${bx},${base + h}V${by + rr}Q${bx},${by} ${bx + rr},${by}H${bx + bw - rr}Q${bx + bw},${by} ${bx + bw},${by + rr}V${base + h}Z" fill="${CC.navy}"/>`;
     }
-    if (i % every === 0) g += `<text x="${cx}" y="${base + h + 15}" text-anchor="middle">${chEsc(it.short || it.label)}</text>`;
-    rows.forEach(([k, , col], ri) => { const n = it.medals?.[k] || 0; if (n) g += `<circle cx="${cx}" cy="${base + h + labelH + ri * 20 + 8}" r="8" fill="${col}" stroke="${CC.paper}" stroke-width="2"/><text x="${cx}" y="${base + h + labelH + ri * 20 + 12}" text-anchor="middle" class="on-medal">${n}</text>`; });
-    g += `<rect x="${x0}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tip}/>`;
+    if (i % every === 0) g += `<text x="${cx}" y="${base + h + 15}" text-anchor="middle">${esc(it.short || it.label)}</text>`;
+    g += `<rect x="${x0}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip)}/>`;
   });
-  rows.forEach(([, lab], ri) => { ax += `<text x="${left - 6}" y="${base + h + labelH + ri * 20 + 12}" text-anchor="end">${lab}</text>`; });
   return axisChart({ ax, plot: g, W, H, left, label: o.aria || "Chart" });
 }
 
 /* ---- margin: one column per game, up = won by n, down = lost by n, a grey tick for a draw. item = {value, short, tip:[...]} ---- */
 export function marginChart(items, o: ChartOpts = {}) {
-  const sw = o.sw || 34, h = o.h || 90, top = 14, left = 40, right = 12, labelH = 22;
+  const sw = 34, h = 90, top = 14, left = 40, right = 12, labelH = 22;
   const mid = top + h, W = left + items.length * sw + right, H = top + h * 2 + labelH + 6;
-  const max = o.max || Math.max(3, ...items.map((i) => Math.abs(i.value)));
+  const max = Math.max(3, ...items.map((i) => Math.abs(i.value)));
   const bw = Math.min(22, sw - 8), y = (v) => mid - (v / max) * h;
   let lastLab = -9;  // season labels are skipped where they would collide
   let g = "", ax = "";
@@ -107,7 +89,7 @@ export function marginChart(items, o: ChartOpts = {}) {
     const x0 = left + i * sw, cx = x0 + sw / 2, bx = cx - bw / 2, v = it.value;
     if (v === 0) g += `<rect x="${cx - 6}" y="${mid - 2}" width="12" height="4" rx="1" fill="${CC.silver}"/>`;
     else { const bh = Math.max(3, Math.abs(v / max) * h); g += `<rect x="${bx}" y="${v > 0 ? mid - bh : mid}" width="${bw}" height="${bh}" rx="2" fill="${v > 0 ? CC.navy : CC.lime}"${v > 0 ? "" : ` stroke="${CC.navy}"`}/>`; }
-    if (it.short && i - lastLab >= 2) { lastLab = i; g += `<text x="${cx}" y="${top + h * 2 + 15}" text-anchor="middle">${chEsc(it.short)}</text>`; }
+    if (it.short && i - lastLab >= 2) { lastLab = i; g += `<text x="${cx}" y="${top + h * 2 + 15}" text-anchor="middle">${esc(it.short)}</text>`; }
     g += `<rect x="${x0}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [])}/>`;
   });
   return axisChart({ ax, plot: g, W, H, left, label: o.aria || "Margin chart" });
@@ -115,7 +97,7 @@ export function marginChart(items, o: ChartOpts = {}) {
 
 /* ---- win % line (0–100) with events-entered bars underneath and medal dots: items = [{short, label, value|null, events, medals, tip}] ---- */
 export function winLineChart(items, o: ChartOpts = {}) {
-  const sw = o.sw || 34, h = o.h || 120, barH = o.barH || 44, base = 14, left = 40, right = 30, gap = 10, labelH = 22;
+  const sw = o.sw || 34, h = o.h || 120, barH = 44, base = 14, left = 40, right = 30, gap = 10, labelH = 22;
   const medalRows = [["g", "1st", CC.gold], ["s", "2nd", CC.silver], ["b", "3rd", CC.bronze]].filter(([k]) => items.some((i) => i.medals?.[k]));
   const W = left + items.length * sw + right;
   const barTop = base + h + gap, barBase = barTop + barH;
@@ -127,7 +109,6 @@ export function winLineChart(items, o: ChartOpts = {}) {
   [0, 50, 100].forEach((v) => { g += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="${CC.rule}"/>`; ax += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`; });
   g += `<line x1="${left}" x2="${W - right}" y1="${barBase}" y2="${barBase}" stroke="${CC.rule}"/>`;
   axR += `<text x="${W - right + 6}" y="${barBase + 4}">0</text><text x="${W - right + 6}" y="${barTop + 4}">${maxE}</text>`;
-  if (o.ref) g += `<line x1="${left}" x2="${W - right}" y1="${y(o.ref.value)}" y2="${y(o.ref.value)}" stroke="${CC.muted}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
   let seg: any[] = [];
   const flush = () => { if (seg.length > 1) g += `<polyline points="${seg.join(" ")}" fill="none" stroke="${CC.navy}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; seg = []; };
   items.forEach((it, i) => { const cx = left + i * sw + sw / 2; if (it.value == null) flush(); else seg.push(`${cx},${y(it.value)}`); });
@@ -136,9 +117,9 @@ export function winLineChart(items, o: ChartOpts = {}) {
     const cx = left + i * sw + sw / 2, bx = cx - bw / 2;
     if (it.value != null) g += `<circle cx="${cx}" cy="${y(it.value)}" r="4" fill="${CC.navy}" stroke="${CC.paper}" stroke-width="2"/>`;
     if (it.events > 0) { const bh = Math.max(2, (it.events / maxE) * barH); g += `<rect x="${bx}" y="${barBase - bh}" width="${bw}" height="${bh}" rx="2" fill="${CC.bar}"/>`; }
-    if (i % every === 0) g += `<text x="${cx}" y="${barBase + 15}" text-anchor="middle">${chEsc(it.short || it.label)}</text>`;
+    if (i % every === 0) g += `<text x="${cx}" y="${barBase + 15}" text-anchor="middle">${esc(it.short || it.label)}</text>`;
     medalRows.forEach(([k], ri) => { const n = it.medals?.[k] || 0; if (n) g += `<circle cx="${cx}" cy="${barBase + labelH + ri * 20 + 8}" r="8" fill="${CC[k === "g" ? "gold" : k === "s" ? "silver" : "bronze"]}" stroke="${CC.paper}" stroke-width="2"/><text x="${cx}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="middle" class="on-medal">${n}</text>`; });
-    g += `<rect x="${left + i * sw}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [it.label])}${it.pick ? ` data-pick="${chEsc(it.pick)}" role="button" aria-pressed="false" aria-label="${chEsc((it.tip || [it.label]).filter(Boolean).join(", "))}"` : ""}/>`;
+    g += `<rect x="${left + i * sw}" y="0" width="${sw}" height="${H}" fill="transparent" class="hit" ${tipAttr(it.tip || [it.label])}${it.pick ? ` data-pick="${esc(it.pick)}" role="button" aria-pressed="false" aria-label="${esc((it.tip || [it.label]).filter(Boolean).join(", "))}"` : ""}/>`;
   });
   medalRows.forEach(([, lab], ri) => { ax += `<text x="${left - 6}" y="${barBase + labelH + ri * 20 + 12}" text-anchor="end">${lab}</text>`; });
   return axisChart({ ax, plot: g, W, H, left, right, axR, label: o.aria || "Chart", role: items.some((i) => i.pick) ? "group" : "img" });
@@ -156,16 +137,15 @@ export function placementChart(entries, seasons, o: ChartOpts = {}) {
   const ys = (r) => base + ((Math.sqrt(r) - 1) / (Math.sqrt(maxRank) - 1)) * h;
   const every = Math.max(1, Math.ceil(46 / sw));
   let g = "", ax = "", axR = "";  // ax: rank labels (left gutter); axR: podium label (right gutter)
-  const tx = W - right + 6;
   [1, 3, 5, 10, 20, 40, 80].filter((t) => t <= maxRank).forEach((t) => { g += `<line x1="${left}" x2="${W - right}" y1="${ys(t)}" y2="${ys(t)}" stroke="${CC.rule}"/>`; ax += `<text x="${left - 6}" y="${ys(t) + 4}" text-anchor="end">${t}</text>`; });
-  seasons.forEach((s, i) => { if (i % every === 0) g += `<text x="${left + i * sw + sw / 2}" y="${base + h + 18}" text-anchor="middle">${chEsc(s.length === 7 ? s.slice(2) : s)}</text>`; });
+  seasons.forEach((s, i) => { if (i % every === 0) g += `<text x="${left + i * sw + sw / 2}" y="${base + h + 18}" text-anchor="middle">${esc(shortSeason(s))}</text>`; });
   const seen: Record<string, any> = {};
   ranked.sort((a, b) => b.rank - a.rank).forEach((e) => {
     const i = idx[e.season], k = seen[e.season] = (seen[e.season] || 0) + 1;
     const cx = left + i * sw + sw / 2 + (((k - 1) % 4) - 1.5) * 6, cy = ys(e.rank), col = e.colour || CC.navy, ring = e.rank === 1 ? CC.gold : e.rank === 2 ? CC.silver : e.rank === 3 ? CC.bronze : CC.paper;  // podium dots keep their gender fill and get a medal ring
     const dot = `<circle cx="${cx}" cy="${cy}" r="${e.rank <= 3 ? 6 : 4.5}" fill="${col}" stroke="${ring}" stroke-width="${e.rank <= 3 ? 3 : 2}"/>`;
     const hit = `<circle cx="${cx}" cy="${cy}" r="12" fill="transparent" class="hit" ${tipAttr(e.tip)}/>`;
-    g += e.href ? `<a href="${chEsc(e.href)}">${dot}${hit}</a>` : dot + hit;
+    g += e.href ? `<a href="${esc(e.href)}">${dot}${hit}</a>` : dot + hit;
   });
   const groups = o.legend || [];
   return axisChart({ ax, plot: g, W, H, left, right, axR, label: o.aria || "Finishing positions by season" }) + (groups.length > 1 ? legendHtml(groups) : "");

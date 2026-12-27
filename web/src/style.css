@@ -69,7 +69,7 @@ main:focus, section:focus { outline: none; }
 .top nav { display: flex; height: 100%; margin-left: 28px; }
 .top nav a, .top-about { font-size: 15px; font-weight: 500; color: var(--on-navy); display: flex; align-items: center; height: 100%; padding: 0 14px; position: relative; }
 .top nav svg, .nav-search { display: none; }
-.top svg, .search-ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.top svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .top a:hover, .top a.on { color: #fff; }
 .top nav a.on::after, .top-about.on::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 5px; background: var(--lime); transform: var(--slant); }
 .top-search { margin-left: auto; height: var(--ctl); display: flex; align-items: center; gap: 8px; min-width: 190px; padding: 0 8px 0 12px; background: var(--navy-2); color: var(--on-navy); border: 1px solid var(--navy-3); border-radius: 4px; font-size: 14px; }
