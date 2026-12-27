@@ -1,8 +1,6 @@
 import { ENTRIES, STICKY, allSeasons, app, divClass, esc, figures, fmt, gKey, head, join2, jumpNav, label, metaList, noMatches, nonSenior, notFound, one, plural, q } from "../core";
 import { CHAMP_SQL, bindFilters, filterBar, filterSql } from "../filters";
 import { SCOPE, TCOLS, recordTable, titlesBlock, tournamentTable, yearStrip } from "../shared";
-import { tournaments } from "./home";
-import { tournament } from "./tournament";
 /* Page: seasons. */
 
 /* ---------- national champions ---------- */

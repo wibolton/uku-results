@@ -1,8 +1,6 @@
-import { L, app, cap, divClass, esc, fmt, gd, label, noMatches, nonSenior, one, pct, q, recordBar, sect } from "../core";
+import { L, app, cap, divClass, esc, gd, noMatches, nonSenior, one, pct, q, recordBar } from "../core";
 import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSql } from "../filters";
 import { bindTabs, duelRow, h2hLink, initPager, pairList, paged, tabbed, withDraws } from "../shared";
-import { tournaments } from "./home";
-import { clubs, team } from "./clubs";
 import { allSeries, seriesHref, winnersByYear } from "./series";
 /* Page: stats. */
 

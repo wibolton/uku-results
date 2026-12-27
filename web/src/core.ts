@@ -1,12 +1,5 @@
 import type { Database } from "sql.js";
-import { CC } from "./charts";
 import { DISC } from "./eggs";
-import { tournaments } from "./pages/home";
-import { series } from "./pages/series";
-import { tournament } from "./pages/tournament";
-import { seasons } from "./pages/seasons";
-import { club, clubs, team } from "./pages/clubs";
-import { stats } from "./pages/stats";
 /* UK Ultimate Results — static site. Queries a read-only SQLite snapshot in the browser (sql.js). */
 
 /** The open SQLite snapshot; set once at startup by router.ts via setDb(). */
@@ -50,7 +43,6 @@ export const seasonSpan = (list) => {
 export const shortSeason = (s) => (s && s.length === 7 ? s.slice(2) : s);
 export const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 >> 3) ^ 1 && n % 10 < 4 ? n % 10 : 0]);
 export const gKey = (g) => (g === "men" ? "open" : g || "other");
-export const SECTION_COLOURS = [["Open / Men", CC.open], ["Women", CC.women], ["Mixed", CC.mixed]];
 
 /* Division class for a gender, used by every tag, marker and header stripe ("men" shares Open's colour). */
 export const divClass = (g) => (g === "women" ? "d-women" : g === "mixed" ? "d-mixed" : g === "open" || g === "men" ? "d-open" : "");

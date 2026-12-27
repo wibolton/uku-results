@@ -15,10 +15,10 @@ const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 type Spot = { x: number; y: number };
 // where the receiver and the defenders stand, how fast the defenders run and react, and the wind: its speed and the way the air moves (radians, 0 = downfield, positive = to the left)
 type Round = Spot & { marks: Spot[]; speed: number; react: number; wind: number; from: number };
-export type Aim = { aim: number; power: number; tilt: number; forehand: boolean };
+type Aim = { aim: number; power: number; tilt: number; forehand: boolean };
 
 /* A throw in the field's axes: the flight is worked out along the aim, then turned to face it. */
-export function throwIt({ aim, power, tilt, forehand }: Aim, round: Round): Point[] {
+function throwIt({ aim, power, tilt, forehand }: Aim, round: Round): Point[] {
   const a = -aim * RAD, c = Math.cos(a), s = Math.sin(a), wx = round.wind * Math.cos(round.from), wy = round.wind * Math.sin(round.from);
   const long = (power - 10) / 14;  // a longer pull goes up more, with the nose tipped up: a huck that sails over their heads
   return fly({ speed: power, launchDeg: 4 + long * 14, noseDeg: 9 + long * 5, rollDeg: tilt, spin: power * 3.6, forehand, height: 1, windX: wx * c + wy * s, windY: -wx * s + wy * c })
@@ -26,7 +26,7 @@ export function throwIt({ aim, power, tilt, forehand }: Aim, round: Round): Poin
 }
 /* A throw back to the thrower's hand from `from`, with the same flight model. The tilt and the hand give it its curve; the aim
    and the speed are then corrected, a few tries running, until it arrives despite the curve and the wind. */
-export function returnThrow(from: Spot, round: { wind: number; from: number }, tilt: number, forehand: boolean): Point[] {
+function returnThrow(from: Spot, round: { wind: number; from: number }, tilt: number, forehand: boolean): Point[] {
   const dx = 0.5 - from.x, dy = -from.y, far = Math.hypot(dx, dy), straight = Math.atan2(dy, dx);
   const wx = round.wind * Math.cos(round.from), wy = round.wind * Math.sin(round.from);
   let turn = 0, speed = clamp(5.5 + far * 0.34, 7, 26), best: Point[] = [], error = Infinity;
@@ -71,7 +71,7 @@ const newRound = (): Round => {
   return { ...at, marks: marksFor(at, now), speed: now.speed, react: now.react, ...windFor(now.gust) };
 };
 
-export function runner(from: Spot, to: Spot, time: number, { speed, react }: Player): Spot {
+function runner(from: Spot, to: Spot, time: number, { speed, react }: Player): Spot {
   const far = Math.hypot(to.x - from.x, to.y - from.y);
   const gone = far ? Math.min(far, speed * Math.max(0, time - react)) / far : 0;
   return { x: from.x + (to.x - from.x) * gone, y: from.y + (to.y - from.y) * gone };
@@ -86,7 +86,7 @@ function meet(path: Point[], from: Spot, { reach, speed, react }: Player): { at:
 }
 
 /* Who gets there first, or how it missed (measured from where the receiver stood). */
-export function judge(path: Point[], round: Spot & { marks: Spot[]; speed: number; react: number }): { to: Spot; marks: Spot[] } & ({ caught: number } | { blocked: number; by: number; miss: string } | { miss: string }) {
+function judge(path: Point[], round: Spot & { marks: Spot[]; speed: number; react: number }): { to: Spot; marks: Spot[] } & ({ caught: number } | { blocked: number; by: number; miss: string } | { miss: string }) {
   const us = meet(path, round, RECEIVER), them = round.marks.map((mark) => meet(path, mark, { ...DEFENDER, speed: round.speed, react: round.react }));
   const run = { to: us.to, marks: them.map((t) => t.to) };
   const by = them.reduce((first, t, i) => (t.at >= 0 && (first < 0 || t.at < them[first].at) ? i : first), -1);

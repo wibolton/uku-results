@@ -1,7 +1,4 @@
-import { STICKY, app, cap, clearHref, db, esc, head, label, one, parseHash, q, setQuery, wordMatch } from "./core";
-import { hit } from "./search";
-import { tournaments } from "./pages/home";
-import { club, team } from "./pages/clubs";
+import { STICKY, app, cap, clearHref, db, esc, label, parseHash, q, setQuery, wordMatch } from "./core";
 /* Shared filter bar, row filters, sorting and DB views. */
 
 /* ---------- shared filters ---------- */

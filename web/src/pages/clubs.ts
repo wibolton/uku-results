@@ -4,8 +4,6 @@ import { CTYPE_KEY, bindFilters, ctypeSelect, ctypeSql, filterBar, filterSelect,
 import { SCOPE, activeYears, bindSeasonPick, collapse, duelRow, h2hLink, historyTable, honours, pairList, placementBlock, qhref2, recordFigures, recordLegend, seasonRows, seasonTable, seasonTimeline, winCell, withDraws } from "../shared";
 import { clubLike, clubOtherNames, matchedNames, otherNames, sheetNames } from "../names";
 import { wakeBear } from "../eggs";
-import { tournaments } from "./home";
-import { seasons } from "./seasons";
 /* Pages: clubs list, club, team. */
 
 export function clubs({ query }) {

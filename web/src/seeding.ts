@@ -1,5 +1,5 @@
 /* Initial seeding against final placing: the seed-to-finish chart behind the standings' Seeding view. */
-import { esc, ordinal } from "./core";
+import { ordinal } from "./core";
 
 /* Places gained on the seed: positive = finished higher than seeded. */
 const gained = (s) => s.seed - s.rank;

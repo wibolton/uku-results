@@ -1,8 +1,6 @@
 import { tableToggle } from "../charts";
-import { L, app, bareName, cap, divClass, esc, gKey, gd, head, join2, jumpNav, label, metaList, noSplit, notFound, one, ordinal, place, plural, q, sect } from "../core";
-import { tournaments } from "./home";
-import { DIVISION_WORD, allSeries, series, seriesHref, seriesOf, winnersByYear, winnersRoll } from "./series";
-import { club, team } from "./clubs";
+import { L, app, bareName, cap, divClass, esc, gKey, gd, head, join2, jumpNav, label, metaList, noSplit, notFound, one, ordinal, plural, q, sect } from "../core";
+import { DIVISION_WORD, allSeries, seriesHref, seriesOf, winnersByYear, winnersRoll } from "./series";
 import { enteredAs } from "../names";
 import { seedChart, trace as traceChart } from "../seeding";
 /* Page: single tournament (podium, standings, brackets, pools, past winners) and bracket interactions. */
@@ -184,9 +182,8 @@ function bracketForest(gs, rankOf, seeds: Map<any, any>) {
 }
 
 /** A link to every place the results came from. One sits in the details line; several get a line of their own. */
-function sourceLinks(t) {
-  const list = q("SELECT label, url FROM sources WHERE tournament_id = ? ORDER BY n", [t.id]);
-  if (!list.length && t.source_url) list.push({ label: "Original schedule", url: t.source_url });  // data files before the sources table
+function sourceLinks(id: number) {
+  const list = q("SELECT label, url FROM sources WHERE tournament_id = ? ORDER BY n", [id]);
   return list.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}<i> ↗</i></a>`);
 }
 
@@ -194,21 +191,17 @@ export function tournament({ parts }) {
   const id = +parts[1];
   const t = one("SELECT * FROM tournaments WHERE id = ?", [id]);
   if (!t.id) { return notFound("Tournament"); }
-  // data files built before seedings have no seed column
-  const seedCol = q("PRAGMA table_info(standings)").some((c) => c.name === "seed") ? "s.seed" : "NULL";
-  const standings = q(`SELECT s.rank, ${seedCol} seed, tm.name, tm.club_id, tm.id team_id, tm.gender tg, tm.age_category ta,
+  const standings = q(`SELECT s.rank, s.seed, tm.name, tm.club_id, tm.id team_id, tm.gender tg, tm.age_category ta,
         (SELECT COUNT(*) FROM results r WHERE r.tournament_id = s.tournament_id AND r.team_id = s.team_id) g,
         (SELECT SUM(pf > pa) FROM results r WHERE r.tournament_id = s.tournament_id AND r.team_id = s.team_id) w,
         (SELECT SUM(pf < pa) FROM results r WHERE r.tournament_id = s.tournament_id AND r.team_id = s.team_id) l
       FROM standings s JOIN teams tm ON tm.id = s.team_id WHERE s.tournament_id = ? ORDER BY s.rank, s.rowid`, [id]);
-  const games = q(`SELECT g.*, h.name hn, h.club_id hc, h.gender hg, h.age_category ha, a.name an, a.club_id ac, a.gender ag, a.age_category aa FROM games g
+  const games = q(`SELECT g.*, h.name hn, h.gender hg, h.age_category ha, a.name an, a.gender ag, a.age_category aa FROM games g
                    LEFT JOIN teams h ON h.id = g.home_team_id LEFT JOIN teams a ON a.id = g.away_team_id
                    WHERE g.tournament_id = ? ORDER BY g.id`, [id]);
-  const poolTeams = q("SELECT 1 FROM sqlite_master WHERE name = 'pool_teams'").length
-    ? q("SELECT pool, team_id, position, start_seed, end_seed FROM pool_teams WHERE tournament_id = ?", [id]) : [];
+  const poolTeams = q("SELECT pool, team_id, position, start_seed, end_seed FROM pool_teams WHERE tournament_id = ?", [id]);
   const byStage: Record<string, any> = {};
   for (const g of games) (byStage[g.stage || "other"] ||= []).push(g);
-  const champ = standings.find((s) => s.rank === 1);
   /* The tag is shared across the whole tournament (every team in the standings or games), not per pool. */
   const seen = new Map<any, any>();
   standings.forEach((s) => seen.set(s.team_id, { gender: s.tg, age: s.ta }));
@@ -227,7 +220,7 @@ export function tournament({ parts }) {
     const lo = Math.min(a, b), hi = Math.max(a, b);
     return lo === 1 && hi === 2 ? "" : lo === 3 && hi === 4 ? "3rd place" : "";
   };
-  // team id -> the seed it carried into the game (data files built before these columns have none)
+  // team id -> the seed it carried into the game
   const seeds = new Map<any, any>(games.filter((g) => g.home_seed != null || g.away_seed != null).map((g) => [g, { [g.home_team_id]: g.home_seed, [g.away_team_id]: g.away_seed }]));
   /* `matchup` names the two seeds under the time, for games outside a pool (a pool gives each team's seed once, in its table).
      Either way the higher seed (lower number) goes on the left, as it goes on top in the bracket. */
@@ -282,7 +275,7 @@ export function tournament({ parts }) {
     if (!letters.length) return `<section class="sec" id="s-pools"><h2>Pool games</h2>${plain(gs, true)}</section>`;
     const cards = letters.map((p) => {
       const pg = groups[p], rec: Record<string, any> = {};
-      const side = (id, name, club, gender, age, pf, pa) => {
+      const side = (id, name, gender, age, pf, pa) => {
         if (!id) return;
         const r = rec[id] ||= { id, name, gender, age, w: 0, d: 0, l: 0, pf: 0, pa: 0 };
         if (pf == null || pa == null) return;
@@ -290,10 +283,10 @@ export function tournament({ parts }) {
         if (pf > pa) r.w++; else if (pf < pa) r.l++; else r.d++;
       };
       for (const g of pg) {
-        side(g.home_team_id, g.hn, g.hc, g.hg, g.ha, g.home_score, g.away_score);
-        side(g.away_team_id, g.an, g.ac, g.ag, g.aa, g.away_score, g.home_score);
+        side(g.home_team_id, g.hn, g.hg, g.ha, g.home_score, g.away_score);
+        side(g.away_team_id, g.an, g.ag, g.aa, g.away_score, g.home_score);
       }
-      // finishing place and seeds come with the data; older data files fall back to this pool's record
+      // finishing place and seeds come with the data; a team without them is placed by this pool's record
       const info = new Map(poolTeams.filter((r) => r.pool === p).map((r) => [r.team_id, r]));
       const place = (t) => info.get(t.id)?.position ?? Infinity, entry = (t) => info.get(t)?.start_seed ?? 999, end = (t) => info.get(t)?.end_seed ?? 999;
       const order = Object.values(rec).sort((a, b) => (place(a) - place(b) || 0) || b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || (a.name || "").localeCompare(b.name || ""));
@@ -307,7 +300,7 @@ export function tournament({ parts }) {
   };
   /* Knockout games: a left-to-right bracket (built from the teams' paths through the games) with a list view alongside.
      If the games don't form a sensible bracket it falls back to the list, grouped by day. */
-  const knockoutSection = (stage, gs) => {
+  const knockoutSection = (gs) => {
     // List view: best-ranked games first (the 1v2 final on top, then 3v4, 5v6...), then by time within the same level.
     const rk = (g) => [rankOf[g.home_team_id] || 999, rankOf[g.away_team_id] || 999];
     const listed = [...gs].sort((a, b) => { const x = rk(a), y = rk(b); return Math.min(...x) - Math.min(...y) || x[0] + x[1] - y[0] - y[1] || (a.day || "").localeCompare(b.day || "") || (a.time || "").localeCompare(b.time || "") || a.id - b.id; });
@@ -334,13 +327,13 @@ export function tournament({ parts }) {
       <div class="st-table">${standBody}</div><div class="st-seeding">${seedChart(standings, (s) => teamLink(s.team_id, s.name, s.tg, s.ta))}</div></div></section>`;
   const stages = Object.entries(byStage).map(([stage, gs]) => {
     if (/pool/i.test(stage)) return { o: 2, nav: ["s-pools", "Pools"], html: poolsSection(gs) };
-    if (/bracket|knock|playoff|final/i.test(stage)) return { o: 1, nav: ["s-bracket", "Bracket"], html: knockoutSection(stage, gs) };
+    if (/bracket|knock|playoff|final/i.test(stage)) return { o: 1, nav: ["s-bracket", "Bracket"], html: knockoutSection(gs) };
     const name = stage === "other" ? "Games" : cap(stage);
     return { o: 3, nav: ["s-games", name], html: `<section class="sec" id="s-games"><h2>${esc(name)}</h2><table class="games"><tbody>${gs.map((g) => gameRow(g, false, true)).join("")}</tbody></table></section>` };
   }).sort((a, b) => a.o - b.o);
   const rel = relatedEvents(t), short = esc(noSplit(bareName(t.name, t.season)));
   const sib = rel.siblings.length ? `<section class="sec"><h2>Also in ${esc(t.season)}</h2><p class="sibs">${rel.siblings.map((x) => `<a class="mark ${divClass(x.gender)}" href="#/tournament/${x.id}">${esc(noSplit(bareName(x.name, x.season)))}</a>`).join("")}</p></section>` : "";
-  const links = sourceLinks(t);
+  const links = sourceLinks(id);
   app.innerHTML = head({
     crumbs: [["Tournaments", "#/series"], ...(t.season ? [[t.season, `#/season/${t.season}`]] : [])],
     title: `${short}${t.season ? ` <span class="h-season">${esc(t.season)}</span>` : ""}`, div: t.gender, aside: podiumHtml,
